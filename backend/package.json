@@ -1,0 +1,29 @@
+{
+  "name": "azturizm-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AzTurizm Guide backend (Express + Supabase)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed/seed.js",
+    "seed:export": "node seed/export-from-frontend.js",
+    "test": "node --test test/api.test.js",
+    "supabase:seed-sql": "node seed/generate-supabase-sql.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

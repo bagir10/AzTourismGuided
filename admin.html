@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>AzTurizm Guide — Admin panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="icon" href="logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+
+  <!-- GİRİŞ -->
+  <div id="login">
+    <div class="login-card">
+      <h1>Admin panel</h1>
+      <p id="loginHint">AzTurizm Guide idarəetmə paneli. Standart parol <b>admin123</b>-dür, ilk girişdən sonra Parametrlər bölməsində dəyişin.</p>
+      <div id="emailRow" style="display:none"><label for="adEmail">E-poçt</label><input type="email" id="adEmail" autocomplete="username" onkeydown="if(event.key==='Enter')adminLogin()"></div>
+      <label for="pw">Parol</label>
+      <input type="password" id="pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()">
+      <div class="err" id="pwErr"></div>
+      <button class="btn" style="width:100%;justify-content:center;" onclick="adminLogin()">Daxil ol</button>
+      <p style="margin-top:14px;"><a href="index.html" style="color:var(--brand);font-weight:700;">← Sayta qayıt</a></p>
+    </div>
+  </div>
+
+  <!-- PANEL -->
+  <div id="app">
+    <div class="top"><img src="logo.png" alt=""><b>AzTurizm <span>Admin</span></b><div class="sp"></div><a href="index.html" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Sayt</a><a href="#" onclick="adminLogout();return false;"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</a></div>
+    <div class="tabs" id="tabs"></div>
+    <main>
+      <div class="note warn" id="localWarn"><b>Diqqət:</b> server olmadığı üçün burada edilən dəyişikliklər yalnız bu brauzerdə görünür. Hamı üçün daimi etmək istəyirsinizsə, <b>Məkanlar</b> bölməsində <b>data.js yüklə</b> və <b>data-susa.js yüklə</b> düymələri ilə faylları endirib layihədəki köhnə faylların yerinə qoyun.</div>
+
+      <section class="sec" id="s_dash">
+        <div class="stats" id="dashStats"></div>
+        <div class="card"><h3>Son rəylər</h3><div id="dashReviews"></div></div>
+      </section>
+
+      <section class="sec" id="s_bookings">
+        <div class="note" id="bkMode"></div>
+        <div class="bar">
+          <select id="bkFilter" onchange="renderBookings()">
+            <option value="">Bütün statuslar</option><option value="pending">Təsdiq gözləyir</option><option value="confirmed">Təsdiqləndi</option>
+            <option value="paid">Ödənilib</option><option value="completed">Tamamlandı</option><option value="rejected">Rədd edildi</option><option value="cancelled">Ləğv edildi</option>
+          </select>
+          <button class="btn ghost" onclick="renderBookings()"><i class="fa-solid fa-rotate"></i> Yenilə</button>
+        </div>
+        <div class="box"><table><thead><tr><th>Kod / Məkan</th><th>Müştəri</th><th>Tarix</th><th>Ödəniş</th><th>Status</th><th></th></tr></thead><tbody id="bookingRows"></tbody></table></div>
+      </section>
+
+
+      <section class="sec" id="s_biz">
+        <div class="note">Biznes qeydiyyatdan keçəndə statusu <b>Gözləyir</b> olur. Təsdiqləyəndən sonra otel, qonaq evi və restoranlar saytda məkan kimi, tur şirkətlərinin paketləri isə "Tur paketlər" bölməsində görünür. Tur şirkətləri fərdi sorğuları da yalnız təsdiqdən sonra alır.</div>
+        <div class="bar"><select id="bizFilter" onchange="renderBiz()"><option value="">Hamısı</option><option value="pending">Gözləyir</option><option value="approved">Təsdiqlənib</option><option value="rejected">Rədd edilib</option><option value="blocked">Bloklanıb</option></select></div>
+        <div class="box"><table><thead><tr><th>Biznes</th><th>Növ / şəhər</th><th>Əlaqə</th><th>Status</th><th></th></tr></thead><tbody id="bizRows"></tbody></table></div>
+      </section>
+      <section class="sec" id="s_tours">
+        <div class="bar"><button class="btn" onclick="TourForm.open(null, true, renderTours)"><i class="fa-solid fa-plus"></i> Yeni AzTurizm turu</button><select id="tourFilter" onchange="renderTours()"><option value="">Bütün paketlər</option><option value="azturizm">Yalnız AzTurizm</option><option value="co">Yalnız şirkətlər</option></select></div>
+        <div class="box"><table><thead><tr><th>Paket</th><th>Təşkilatçı</th><th>Qiymət</th><th>Status</th><th></th></tr></thead><tbody id="tourRows"></tbody></table></div>
+      </section>
+      <section class="sec" id="s_requests">
+        <div class="note">Turistin fərdi səyahət sorğusu 3 tur şirkətinə göndərilir. Burada bütün sorğuları və gələn təklifləri görürsünüz.</div>
+        <div id="reqList"></div>
+      </section>
+      <section class="sec" id="s_tickets">
+        <div class="note">Sİ köməkçi həll edə bilmədikdə turist "Operatora yönləndir" ilə müraciət göndərir. Cavab yazın: turist onu kabinetində "Müraciətlərim" bölməsində görəcək (real sistemdə e-poçt/SMS də göndəriləcək).</div>
+        <div id="ticketList"></div>
+      </section>
+      <section class="sec" id="s_zones">
+        <div class="note warn"><b>Vacib:</b> bu siyahı turistlərin təhlükəsizliyi üçündür. Yalnız rəsmi mənbələrə (məs. ANAMA, yerli icra hakimiyyəti) əsaslanan məlumat əlavə edin və mənbəni göstərin.</div>
+        <div class="bar"><button class="btn" onclick="openZone()"><i class="fa-solid fa-plus"></i> Yeni zona</button></div>
+        <div class="box"><table><thead><tr><th>Zona</th><th>Səviyyə</th><th>Ərazi</th><th>Mənbə</th><th></th></tr></thead><tbody id="zoneRows"></tbody></table></div>
+      </section>
+      <section class="sec" id="s_places">
+        <div class="bar">
+          <select id="fCat" onchange="renderPlaces()"></select>
+          <input id="fQ" placeholder="Ad ilə axtar..." oninput="renderPlaces()">
+          <button class="btn" onclick="openEdit()"><i class="fa-solid fa-plus"></i> Yeni məkan</button>
+          <div style="flex:1"></div>
+          <button class="btn ghost" onclick="exportData('xankendi')"><i class="fa-solid fa-download"></i> data.js yüklə</button>
+          <button class="btn ghost" onclick="exportData('susa')"><i class="fa-solid fa-download"></i> data-susa.js yüklə</button>
+          <button class="btn red" onclick="resetOverrides()">Dəyişiklikləri sıfırla</button>
+        </div>
+        <div class="box"><table><thead><tr><th></th><th>Ad</th><th class="hide-m">Telefon</th><th>Status</th><th></th></tr></thead><tbody id="placeRows"></tbody></table></div>
+      </section>
+
+      <section class="sec" id="s_users">
+        <div class="box"><table><thead><tr><th>Ad</th><th>E-poçt</th><th class="hide-m">Qeydiyyat</th><th class="hide-m">Son giriş</th><th>Status</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
+      </section>
+
+      <section class="sec" id="s_reviews">
+        <div class="box"><table><thead><tr><th>Məkan</th><th>İstifadəçi</th><th>Reytinq</th><th>Rəy</th><th class="hide-m">Tarix</th><th></th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+      </section>
+
+      <section class="sec" id="s_support">
+        <div class="bar"><button class="btn red" onclick="clearSupport()">Bütün söhbətləri sil</button></div>
+        <div class="box" id="supportList"></div>
+      </section>
+
+      <section class="sec" id="s_settings">
+        <div class="card" id="aiCard">
+          <h3>Sİ köməkçi</h3>
+          <p style="color:var(--sub);font-size:13px;line-height:1.5;">Google Gemini API açarı yazsanız, Dəstək panelindəki köməkçi Sİ ilə cavab verir. Açar yalnız bu brauzerdə saxlanılır və brauzerdən birbaşa göndərilir, yəni sayta baxan hər kəs onu görə bilər. Bunu yalnız <b>yoxlamaq üçün</b> istifadə edin. Real sayt üçün açarı gizli saxlayan server lazımdır (index.html-də <code>AI_ENDPOINT</code>).</p>
+          <div class="grid2">
+            <div><label>API açarı</label><input type="password" id="stKey" autocomplete="off"></div>
+            <div><label>Model</label><input id="stModel" placeholder="gemini-2.5-flash"></div>
+          </div>
+          <label>Dəstək e-poçtu</label><input id="stMail" type="email" placeholder="info@azturizm.az">
+          <div style="margin-top:14px;"><button class="btn" onclick="saveSettings()">Yadda saxla</button> <span id="stMsg" style="margin-left:10px;color:var(--ok);font-weight:700;"></span></div>
+        </div>
+        <div class="card">
+          <h3>Admin parolu</h3>
+          <div class="grid3">
+            <div><label>Hazırkı parol</label><input type="password" id="pwOld" autocomplete="current-password"></div>
+            <div><label>Yeni parol (min. 6)</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+            <div><label>Yeni parol təkrar</label><input type="password" id="pwNew2" autocomplete="new-password"></div>
+          </div>
+          <div class="err" id="pwChErr"></div>
+          <button class="btn" onclick="changePass()">Parolu dəyiş</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MƏKAN FORMASI -->
+  <div class="modal" id="editModal">
+    <div class="modal-box">
+      <h2 id="editTitle">Məkan</h2>
+      <div class="grid2">
+        <div><label>Kateqoriya</label><select id="eCat"></select></div>
+        <div><label>ID (latın hərfləri, tire)</label><input id="eId" placeholder="avtomatik yaranır"></div>
+      </div>
+      <div class="lang-h">AZ (əsas)</div>
+      <label>Ad *</label><input id="eNameAZ" oninput="autoId()">
+      <label>Qısa təsvir (kartda)</label><input id="eShortAZ">
+      <label>Ətraflı təsvir</label><textarea id="eDescAZ"></textarea>
+      <div class="lang-h">ENG</div>
+      <div class="grid2"><div><label>Name</label><input id="eNameENG"></div><div><label>Short</label><input id="eShortENG"></div></div>
+      <label>Description</label><textarea id="eDescENG"></textarea>
+      <div class="lang-h">RU</div>
+      <div class="grid2"><div><label>Название</label><input id="eNameRU"></div><div><label>Кратко</label><input id="eShortRU"></div></div>
+      <label>Описание</label><textarea id="eDescRU"></textarea>
+      <div class="lang-h">Şəkil və əlaqə</div>
+      <div class="grid2">
+        <div>
+          <label>Əsas şəkil (yol, məs. images/ad-1.jpg)</label><input id="eImg" oninput="prevImg()">
+          <label>və ya fayl seçin (kiçik şəkil tövsiyə olunur)</label><input type="file" id="eFile" accept="image/*" onchange="readImg(this)">
+          <img id="ePrev" class="preview" alt="">
+        </div>
+        <div>
+          <label>Qalereya (hər sətirdə bir şəkil yolu)</label><textarea id="eGallery" style="min-height:120px;"></textarea>
+        </div>
+      </div>
+      <div class="grid3">
+        <div><label>Telefonlar (hər sətirdə bir)</label><textarea id="ePhones"></textarea></div>
+        <div><label>Instagram (@ olmadan)</label><input id="eInsta"></div>
+        <div><label>TikTok (@ olmadan)</label><input id="eTiktok"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:14px;"><input type="checkbox" id="eHidden" style="width:auto;"> Saytda gizlət</label>
+      <div class="err" id="eErr"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn ghost" onclick="closeEdit()">Ləğv et</button>
+        <button class="btn" onclick="saveEdit()">Yadda saxla</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal" id="zoneModal"><div class="modal-box"><h2 id="zTitle">Zona</h2>
+    <div class="grid3"><div><label>Kod (məs. SH-A06)</label><input id="zId"></div>
+      <div><label>Şəhər</label><select id="zCity"><option value="susa">Şuşa</option><option value="xankendi">Xankəndi</option><option value="both">Xankəndi və Şuşa</option></select></div>
+      <div><label>Kateqoriya</label><select id="zCat"><option value="mine">Mina</option><option value="reserve">Qoruq</option><option value="build">Tikinti</option><option value="route">Marşrut</option><option value="drone">Dron</option><option value="military">Hərbi</option></select></div></div>
+    <div class="grid3"><div><label>Səviyyə</label><select id="zLevel"><option value="danger">Təhlükəli (mina və s.)</option><option value="restricted">Qadağan (giriş yoxdur)</option><option value="caution">Məhdud giriş / ehtiyatlı olun</option></select></div>
+      <div><label>Ərazi / ünvan</label><input id="zArea"></div><div><label>Mənbə *</label><input id="zSource" placeholder="məs. ANAMA, 2026"></div></div>
+    <div class="lang-h">Ad *</div><div class="grid3"><div><label>AZ</label><input id="zTAZ"></div><div><label>ENG</label><input id="zTENG"></div><div><label>RU</label><input id="zTRU"></div></div>
+    <div class="lang-h">Təsvir</div><div class="grid3"><div><label>AZ</label><textarea id="zDAZ"></textarea></div><div><label>ENG</label><textarea id="zDENG"></textarea></div><div><label>RU</label><textarea id="zDRU"></textarea></div></div>
+    <div class="grid2"><div><label>Enlik (lat, istəyə görə)</label><input id="zLat" placeholder="39.75"></div><div><label>Uzunluq (lng)</label><input id="zLng" placeholder="46.75"></div></div>
+    <div class="err" id="zErr"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;"><button class="btn ghost" onclick="document.getElementById('zoneModal').classList.remove('on')">Ləğv et</button><button class="btn" onclick="saveZone()">Yadda saxla</button></div></div></div>
+
+  <script src="data.js"></script>
+  <script src="data-susa.js"></script>
+  <script src="store.js"></script>
+  <script src="demo-data.js"></script>
+  <script src="zones-data.js"></script>
+  <script src="api.js"></script>
+  <script src="tour-form.js"></script>
+  <script>
+    const CATS = {
+      restaurants_xankendi: 'Restoranlar · Xankəndi', hotels_xankendi: 'Hotellər · Xankəndi', parks_xankendi: 'Parklar · Xankəndi', beauty_xankendi: 'Gözəllik · Xankəndi', landmarks_xankendi: 'Tarixi məkanlar · Xankəndi',
+      restaurants_susa: 'Restoranlar · Şuşa', hotels_susa: 'Hotellər · Şuşa', parks_susa: 'Parklar · Şuşa', beauty_susa: 'Gözəllik · Şuşa', landmarks_susa: 'Tarixi məkanlar · Şuşa'
+    };
+    const TABS = [['dash', 'Panel', 'fa-gauge'], ['bookings', 'Rezervlər', 'fa-calendar-check'], ['biz', 'Bizneslər', 'fa-briefcase'], ['tours', 'Tur paketlər', 'fa-suitcase-rolling'], ['requests', 'Fərdi sorğular', 'fa-paper-plane'], ['tickets', 'Müraciətlər', 'fa-life-ring'], ['zones', 'Təhlükəli zonalar', 'fa-triangle-exclamation'], ['places', 'Məkanlar', 'fa-location-dot'], ['users', 'İstifadəçilər', 'fa-users'], ['reviews', 'Rəylər', 'fa-star'], ['support', 'Dəstək söhbətləri', 'fa-headset'], ['settings', 'Parametrlər', 'fa-gear']];
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const dt = t => t ? new Date(t).toLocaleString('az-AZ', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    const nameOf = (cat, id) => { const it = (categoryData[cat] || []).find(x => x.id === id); return it ? it.name.AZ : id; };
+    let editing = null;
+
+    // ---- Giriş ----
+    async function adminLogin() {
+      if (API.live) return serverLogin();
+      const h = await AZT.hash(document.getElementById('pw').value);
+      const saved = AZT.get(AZT.K.adminPass, null) || await AZT.hash(AZT.DEFAULT_ADMIN_PASS);
+      if (h !== saved) { document.getElementById('pwErr').innerText = 'Parol yanlışdır.'; return; }
+      sessionStorage.setItem('azt_admin_ok', '1');
+      start();
+    }
+    // Server rejimi: admin rolu olan hesabla real giriş
+    async function serverLogin() {
+      const err = m => { document.getElementById('pwErr').innerText = m; };
+      try {
+        await API.login({ email: document.getElementById('adEmail').value.trim().toLowerCase(), password: document.getElementById('pw').value });
+        await API.adminUsers(); // admin deyilsə 403
+      } catch (e) {
+        if (e.status === 403 && e.code === 'FORBIDDEN') { await API.logout(); return err('Bu hesabın admin hüququ yoxdur.'); }
+        return err(e.message);
+      }
+      err('');
+      start();
+    }
+    async function adminLogout() {
+      if (API.live) await API.logout();
+      sessionStorage.removeItem('azt_admin_ok'); location.reload();
+    }
+    async function start() {
+      if (API.live) {
+        try { await API.loadPlaces({ admin: true }); } catch (e) { document.getElementById('pwErr').innerText = 'Məkanlar yüklənmədi: ' + e.message; return; }
+      }
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      document.getElementById('tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="tab" data-t="${k}" onclick="showTab('${k}')"><i class="fa-solid ${i}"></i> ${t}</button>`).join('');
+      const opts = Object.keys(CATS).map(k => `<option value="${k}">${CATS[k]}</option>`).join('');
+      document.getElementById('fCat').innerHTML = opts;
+      document.getElementById('eCat').innerHTML = opts;
+      showTab(location.hash.slice(1) || 'dash');
+    }
+    function showTab(k) {
+      if (!TABS.some(t => t[0] === k)) k = 'dash';
+      location.hash = k;
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === k));
+      document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === 's_' + k));
+      Promise.resolve(({ biz: renderBiz, tours: renderTours, requests: renderRequests, tickets: renderTickets, zones: renderZones, bookings: renderBookings, dash: renderDash, places: renderPlaces, users: renderUsers, reviews: renderReviews, support: renderSupport, settings: renderSettings })[k]())
+        .catch(e => { if (e.status === 401) return adminLogout(); alert('Xəta: ' + e.message); });
+    }
+
+    // ---- Bizneslər ----
+    const BIZ_T = { hotel: 'Otel', guesthouse: 'Qonaq evi', restaurant: 'Restoran', tour: 'Tur şirkəti', operator: 'Turoperator' };
+    const BIZ_ST = { pending: ['Gözləyir', 'warn'], approved: ['Təsdiqlənib', ''], rejected: ['Rədd edilib', 'off'], blocked: ['Bloklanıb', 'off'] };
+    async function renderBiz() {
+      const f = document.getElementById('bizFilter').value;
+      const list = (await API.adminBusinesses()).filter(b => !f || b.status === f);
+      document.getElementById('bizRows').innerHTML = list.length ? list.map(b => {
+        const st = BIZ_ST[b.status] || [b.status, ''];
+        const a = [];
+        if (b.status !== 'approved') a.push(`<button class="btn sm" onclick="bizAct('${b.id}','approve')">Təsdiqlə</button>`);
+        if (b.status === 'pending') a.push(`<button class="btn red sm" onclick="bizAct('${b.id}','reject')">Rədd et</button>`);
+        if (b.status === 'approved') a.push(`<button class="btn ghost sm" onclick="bizAct('${b.id}','block')">Blokla</button>`);
+        a.push(`<button class="btn red sm" onclick="if(confirm('Biznes silinsin?'))bizAct('${b.id}','delete')">Sil</button>`);
+        return `<tr><td><b>${esc(b.name)}</b>${b.demo ? ' <span class="pill warn">DEMO</span>' : ''}<br><small style="color:var(--sub)">${dt(b.created)}</small></td>
+          <td>${esc(BIZ_T[b.type] || b.type)}<br><small>${b.city === 'susa' ? 'Şuşa' : 'Xankəndi'}</small></td>
+          <td>${esc(b.email)}<br>${esc(b.phone || '')}</td><td><span class="pill ${st[1]}">${st[0]}</span></td><td><div class="acts">${a.join('')}</div></td></tr>`;
+      }).join('') : '<tr><td colspan="5" class="empty">Biznes yoxdur.</td></tr>';
+    }
+    async function bizAct(id, a) { await API.adminBusinessAction(id, a); renderBiz(); }
+
+    // ---- Tur paketlər ----
+    let toursCache = [];
+    async function renderTours() {
+      const f = document.getElementById('tourFilter').value;
+      const biz = await API.adminBusinesses();
+      toursCache = (await API.adminTours()).filter(t => !f || (f === 'azturizm' ? t.owner === 'azturizm' : t.owner !== 'azturizm'));
+      document.getElementById('tourRows').innerHTML = toursCache.length ? toursCache.map(t => {
+        const owner = t.owner === 'azturizm' ? 'AzTurizm' : ((biz.find(b => b.id === t.owner) || {}).name || t.owner);
+        return `<tr><td><b>${esc(t.title.AZ)}</b>${t.demo ? ' <span class="pill warn">DEMO</span>' : ''}<br><small style="color:var(--sub)">${t.days} gün · ${t.city === 'both' ? 'Xankəndi + Şuşa' : t.city === 'susa' ? 'Şuşa' : 'Xankəndi'}</small></td>
+          <td>${esc(owner)}</td><td>${esc(t.price)} AZN</td><td>${t.active ? '<span class="pill">Aktiv</span>' : '<span class="pill off">Gizli</span>'}</td>
+          <td><div class="acts">${t.owner === 'azturizm' ? `<button class="btn ghost sm" onclick="TourForm.open(toursCache.find(x=>x.id==='${t.id}'), true, renderTours)">Redaktə</button>` : ''}
+            <button class="btn ghost sm" onclick="tourToggle('${t.id}')">${t.active ? 'Gizlət' : 'Göstər'}</button>
+            <button class="btn red sm" onclick="if(confirm('Paket silinsin?'))API.deleteTour('${t.id}', true).then(renderTours)">Sil</button></div></td></tr>`;
+      }).join('') : '<tr><td colspan="5" class="empty">Paket yoxdur.</td></tr>';
+    }
+    async function tourToggle(id) { const t = toursCache.find(x => x.id === id); await API.saveTour(Object.assign({}, t, { active: !t.active }), true); renderTours(); }
+
+    // ---- Fərdi sorğular ----
+    async function renderRequests() {
+      const list = await API.adminTripRequests();
+      const ST = { open: ['Təklif gözlənilir', 'warn'], accepted: ['Təklif seçilib', ''], cancelled: ['Ləğv edilib', 'off'] };
+      document.getElementById('reqList').innerHTML = list.length ? list.map(r => `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h3>${esc(r.code)} · ${r.city === 'both' ? 'Xankəndi + Şuşa' : r.city === 'susa' ? 'Şuşa' : 'Xankəndi'}</h3><span class="pill ${(ST[r.status] || [])[1]}">${(ST[r.status] || [r.status])[0]}</span></div>
+        <p style="color:var(--sub);margin:6px 0">${esc(r.dateFrom)} → ${esc(r.dateTo)} · ${r.people} nəfər${r.budget ? ' · büdcə ' + r.budget + ' AZN' : ''} · ${esc(r.contact.name)} (${esc(r.contact.phone)}, ${esc(r.contact.email)})</p>
+        ${r.note ? `<p>${esc(r.note)}</p>` : ''}
+        <table style="margin-top:10px"><thead><tr><th>Şirkət</th><th>Təklif</th><th>Status</th></tr></thead><tbody>${r.sentTo.map(s => { const o = r.offers.find(x => x.bizId === s.bizId);
+          return `<tr><td>${esc(s.bizName)}</td><td>${o ? '<b>' + o.price + ' AZN</b> · ' + esc(o.desc) : '<span style="color:var(--sub)">Gözlənilir</span>'}</td><td>${o ? (o.status === 'accepted' ? '<span class="pill">Seçildi</span>' : o.status === 'declined' ? '<span class="pill off">Seçilmədi</span>' : '<span class="pill new">Göndərilib</span>') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')
+        : '<p class="empty">Hələ sorğu yoxdur.</p>';
+    }
+
+    // ---- Müraciətlər ----
+    async function renderTickets() {
+      const list = await API.adminTickets();
+      document.getElementById('ticketList').innerHTML = list.length ? list.map(t => `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h3>${esc(t.code)} · ${esc(t.name)}</h3><span class="pill ${t.status === 'open' ? 'warn' : t.status === 'closed' ? 'off' : ''}">${{ open: 'Açıq', answered: 'Cavablandı', closed: 'Bağlandı' }[t.status]}</span></div>
+        <p style="color:var(--sub);margin:4px 0 8px">${dt(t.createdAt)} · ${esc(t.contact)}${t.userEmail ? ' · hesab: ' + esc(t.userEmail) : ''}</p><p><b>Mesaj:</b> ${esc(t.message)}</p>
+        ${(t.chat || []).length ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--brand)">Köməkçi ilə söhbət (${t.chat.length})</summary><div class="chat on">${t.chat.map(m => `<p><b>${m.role === 'user' ? 'İstifadəçi' : 'Köməkçi'}:</b> ${esc(m.text)}</p>`).join('')}</div></details>` : ''}
+        ${(t.replies || []).map(r => `<p style="margin-top:8px;background:var(--soft);padding:8px 12px;border-radius:10px"><b>Operator:</b> ${esc(r.text)}</p>`).join('')}
+        ${t.status !== 'closed' ? `<textarea id="rp_${t.id}" placeholder="Cavab yazın..." style="margin-top:10px"></textarea><div class="acts" style="margin-top:8px"><button class="btn sm" onclick="replyTicket('${t.id}', false)">Cavab göndər</button><button class="btn ghost sm" onclick="replyTicket('${t.id}', true)">Cavab ver və bağla</button></div>` : ''}</div>`).join('')
+        : '<p class="empty">Müraciət yoxdur.</p>';
+    }
+    async function replyTicket(id, close) { await API.adminTicketReply(id, document.getElementById('rp_' + id).value.trim(), close); renderTickets(); }
+
+    // ---- Təhlükəli zonalar ----
+    let zonesCache = [], zoneEdit = null;
+    const LVL = { danger: ['Təhlükəli', 'off'], restricted: ['Qadağan', 'warn'], caution: ['Ehtiyatlı', 'new'] };
+    async function renderZones() {
+      zonesCache = await API.publicZones();
+      document.getElementById('zoneRows').innerHTML = zonesCache.length ? zonesCache.map(z => `<tr><td><small style="color:var(--sub)">${esc(z.id)}</small><br><b>${esc(z.title.AZ)}</b><br><small style="color:var(--sub)">${esc((z.desc || {}).AZ || '')}</small></td>
+        <td><span class="pill ${LVL[z.level][1]}">${LVL[z.level][0]}</span></td><td>${esc(z.area || '')}</td><td>${esc(z.source || '')}</td>
+        <td><div class="acts"><button class="btn ghost sm" onclick="openZone('${z.id}')">Redaktə</button><button class="btn red sm" onclick="if(confirm('Silinsin?'))API.adminDeleteZone('${z.id}').then(renderZones)">Sil</button></div></td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty">Hələ zona əlavə edilməyib. Saytda yalnız ümumi təhlükəsizlik qaydaları görünür.</td></tr>';
+    }
+    function openZone(id) {
+      const z = id ? zonesCache.find(x => x.id === id) : null; zoneEdit = z;
+      const set = (k, v) => { document.getElementById(k).value = v == null ? '' : v; };
+      set('zLevel', z ? z.level : 'danger'); set('zId', z ? z.id : ''); set('zCity', z ? z.city || 'susa' : 'susa'); set('zCat', z ? z.cat || 'mine' : 'mine'); document.getElementById('zId').disabled = !!z; set('zArea', z && z.area); set('zSource', z && z.source); set('zLat', z && z.lat); set('zLng', z && z.lng);
+      ['AZ', 'ENG', 'RU'].forEach(l => { set('zT' + l, z && z.title[l]); set('zD' + l, z && z.desc && z.desc[l]); });
+      document.getElementById('zErr').innerText = '';
+      document.getElementById('zoneModal').classList.add('on');
+    }
+    async function saveZone() {
+      const v = id => document.getElementById(id).value.trim();
+      if (!v('zTAZ')) { document.getElementById('zErr').innerText = 'AZ adı mütləqdir.'; return; }
+      if (!v('zSource')) { document.getElementById('zErr').innerText = 'Mənbə mütləqdir (rəsmi məlumat).'; return; }
+      const tri = p => ({ AZ: v(p + 'AZ'), ENG: v(p + 'ENG') || v(p + 'AZ'), RU: v(p + 'RU') || v(p + 'AZ') });
+      const cats = { mine: 'Mina təhlükəsi', reserve: 'Qoruq', build: 'Tikinti təhlükəsizliyi', route: 'Marşrut rejimi', drone: 'Aviasiya rejimi', military: 'Təhlükəsizlik rejimi' };
+      await API.adminSaveZone({ id: zoneEdit ? zoneEdit.id : (v('zId') || undefined), city: v('zCity'), cat: v('zCat'), cat_t: (zoneEdit && zoneEdit.cat === v('zCat') && zoneEdit.cat_t) || { AZ: cats[v('zCat')], ENG: cats[v('zCat')], RU: cats[v('zCat')] }, level: v('zLevel'), area: v('zArea'), source: v('zSource'), lat: Number(v('zLat')) || null, lng: Number(v('zLng')) || null, title: tri('zT'), desc: tri('zD') });
+      document.getElementById('zoneModal').classList.remove('on'); renderZones();
+    }
+
+    // ---- Rezervlər (api.js vasitəsilə: test rejimində localStorage, real rejimdə server) ----
+    const ST = { pending: ['Təsdiq gözləyir', 'new'], confirmed: ['Təsdiqləndi', ''], paid: ['Ödənilib', ''], completed: ['Tamamlandı', ''], rejected: ['Rədd edildi', 'off'], cancelled: ['Ləğv edildi', 'off'] };
+    const ROOMS = { standard: 'Standart', double: 'İkinəfərlik', family: 'Ailə otağı', suite: 'Lüks' };
+    async function renderBookings() {
+      document.getElementById('bkMode').innerHTML = API.live ? 'Real rejim: rezervlər serverdən gəlir.' : '<b>Test rejimi:</b> js/api.js-də API_BASE boşdur. Rezervlər bu brauzerdə saxlanılır. Burada təsdiqləyib saytda "Rezervlərim"dən test ödənişini yoxlaya bilərsiniz.';
+      const rows = document.getElementById('bookingRows');
+      let list = [];
+      try { list = await API.adminBookings(document.getElementById('bkFilter').value); } catch (e) { rows.innerHTML = '<tr><td colspan="6" class="empty">Xəta: ' + esc(e.message) + '</td></tr>'; return; }
+      rows.innerHTML = list.length ? list.map(b => {
+        const p = b.payment || {}, st = ST[b.status] || [b.status, ''];
+        const when = b.place.type === 'hotel' ? `${esc(b.date)} → ${esc(b.dateTo)}<br>${b.guests} nəfər · ${esc(ROOMS[b.roomType] || b.roomType)}` : `${esc(b.date)} ${esc(b.time)}<br>${b.guests} nəfər${b.service ? ' · ' + esc(b.service) : ''}`;
+        const acts = [];
+        if (b.status === 'pending') acts.push(`<button class="btn sm" onclick="bkConfirm('${b.id}','${p.method}')">Təsdiqlə</button>`, `<button class="btn red sm" onclick="bkReject('${b.id}')">Rədd et</button>`);
+        if (b.status === 'confirmed' || b.status === 'paid') acts.push(`<button class="btn ghost sm" onclick="bkAct('${b.id}','complete')">Tamamlandı</button>`);
+        if (p.status === 'paid' && b.status !== 'cancelled') acts.push(`<button class="btn red sm" onclick="if(confirm('Pul geri qaytarılsın?'))bkAct('${b.id}','refund')">Geri qaytar</button>`);
+        return `<tr><td><b>${esc(b.code)}</b><br>${esc(b.place.name)}<br><small style="color:var(--sub)">${dt(b.createdAt)}</small></td>
+          <td>${esc(b.contact.name)}<br><a href="tel:${esc(b.contact.phone)}">${esc(b.contact.phone)}</a><br><small>${esc(b.contact.email)}</small></td>
+          <td>${when}${b.note ? '<br><small style="color:var(--sub)">Qeyd: ' + esc(b.note) + '</small>' : ''}</td>
+          <td>${p.method === 'online' ? 'Onlayn' : 'Məkanda'}${p.amount ? '<br><b>' + esc(p.amount) + ' ' + esc(p.currency) + '</b>' : ''}<br><small>${p.status === 'paid' ? 'Ödənilib' : p.status === 'refunded' ? 'Qaytarılıb' : 'Ödənilməyib'}</small></td>
+          <td><span class="pill ${st[1]}">${st[0]}</span>${b.venueMessage ? '<br><small style="color:var(--sub)">' + esc(b.venueMessage) + '</small>' : ''}</td>
+          <td><div class="acts">${acts.join('')}</div></td></tr>`;
+      }).join('') : '<tr><td colspan="6" class="empty">Rezerv yoxdur.</td></tr>';
+    }
+    async function bkAct(id, action, data) {
+      try { await API.adminBookingAction(id, action, data); } catch (e) { alert('Xəta: ' + e.message); }
+      renderBookings();
+    }
+    function bkConfirm(id, method) {
+      const a = prompt(method === 'online' ? 'Ödəniləcək məbləğ (AZN). Müştəri bu məbləği onlayn ödəyəcək:' : 'Təxmini məbləğ (AZN, istəyə görə boş qala bilər):', '');
+      if (a === null) return;
+      if (method === 'online' && !(Number(a) > 0)) { alert('Onlayn ödəniş üçün məbləğ yazılmalıdır.'); return; }
+      const m = prompt('Müştəriyə qeyd (istəyə görə), məs. "Masa pəncərə kənarındadır":', '') || '';
+      bkAct(id, 'confirm', { amount: Number(a) || null, message: m });
+    }
+    function bkReject(id) {
+      const m = prompt('Rədd səbəbi (müştəri görəcək):', 'Bu tarixdə yer yoxdur.');
+      if (m === null) return;
+      bkAct(id, 'reject', { message: m });
+    }
+
+    // ---- Panel ----
+    async function renderDash() {
+      const [users, reviews, chats, bookings, businesses, tickets] = await Promise.all([API.adminUsers(), API.adminReviews(), API.adminChats(), API.adminBookings('pending'), API.adminBusinesses(), API.adminTickets()]);
+      const places = Object.keys(CATS).reduce((s, k) => s + (categoryData[k] || []).length, 0);
+      const hidden = Object.keys(CATS).reduce((s, k) => s + (categoryData[k] || []).filter(x => x.hidden).length, 0);
+      const stats = [['Məkanlar', places], ['Gizlədilmiş', hidden], ['İstifadəçilər', users.length], ['Rəylər', reviews.length], ['Dəstək söhbətləri', chats.length], ['Gözləyən rezervlər', bookings.length], ['Təsdiq gözləyən bizneslər', businesses.filter(b => b.status === 'pending').length], ['Açıq müraciətlər', tickets.filter(t => t.status === 'open').length]];
+      if (!API.live) { const o = API._overrides(); stats.splice(2, 0, ['Dəyişdirilmiş məkan', Object.keys(o.items).length + o.deleted.length]); }
+      document.getElementById('dashStats').innerHTML = stats.map(([t, n]) => `<div class="stat"><small>${t}</small><div>${n}</div></div>`).join('');
+      const rv = reviews.slice(0, 5);
+      document.getElementById('dashReviews').innerHTML = rv.length ? rv.map(r => `<p style="padding:8px 0;border-bottom:1px solid var(--line);"><b>${esc(r.name)}</b> → ${esc(nameOf(r.cat, r.pid))} · ${'★'.repeat(r.rating)}<br><span style="color:var(--sub)">${esc(r.text)}</span></p>`).join('') : '<p class="empty">Hələ rəy yoxdur.</p>';
+    }
+
+    // ---- Məkanlar ----
+    function renderPlaces() {
+      const cat = document.getElementById('fCat').value, q = document.getElementById('fQ').value.trim().toLocaleLowerCase('az');
+      const o = API.live ? { items: {} } : API._overrides();
+      const list = (categoryData[cat] || []).filter(it => !q || String(it.name.AZ).toLocaleLowerCase('az').includes(q));
+      document.getElementById('placeRows').innerHTML = list.length ? list.map(it => {
+        const changed = o.items[cat + '|' + it.id];
+        return `<tr><td><img src="${esc(it.img || 'images/' + it.id + '-1.jpg')}" alt="" onerror="this.style.visibility='hidden'"></td>
+          <td><b>${esc(it.name.AZ)}</b><br><small style="color:var(--sub)">${esc(it.id)}</small></td>
+          <td class="hide-m">${esc((it.phones || []).join(', '))}</td>
+          <td>${it.hidden ? '<span class="pill off">Gizli</span>' : '<span class="pill">Aktiv</span>'} ${changed ? '<span class="pill new">Dəyişib</span>' : ''}</td>
+          <td><div class="acts"><button class="btn ghost sm" onclick="openEdit('${cat}','${it.id}')">Redaktə</button>
+            <button class="btn ghost sm" onclick="toggleHide('${cat}','${it.id}')">${it.hidden ? 'Göstər' : 'Gizlət'}</button>
+            <button class="btn red sm" onclick="delPlace('${cat}','${it.id}')">Sil</button></div></td></tr>`;
+      }).join('') : '<tr><td colspan="5" class="empty">Məkan tapılmadı.</td></tr>';
+    }
+    async function toggleHide(cat, id) {
+      const it = Object.assign({}, categoryData[cat].find(x => x.id === id));
+      it.hidden = !it.hidden;
+      try { await API.adminSavePlace(cat, it, { cat, id }); } catch (e) { alert('Xəta: ' + e.message); }
+      renderPlaces();
+    }
+    async function delPlace(cat, id) {
+      if (!confirm('"' + nameOf(cat, id) + '" silinsin? (Gizlətmək də mümkündür.)')) return;
+      try { await API.adminDeletePlace(cat, id); } catch (e) { alert('Xəta: ' + e.message); }
+      renderPlaces();
+    }
+    function resetOverrides() {
+      if (!confirm('Admin paneldə edilən bütün məkan dəyişiklikləri silinsin və data.js-dəki vəziyyətə qayıdılsın?')) return;
+      localStorage.removeItem(AZT.K.overrides); location.reload();
+    }
+
+    // ---- Forma ----
+    const V = id => document.getElementById(id).value.trim();
+    const lines = id => V(id).split('\n').map(s => s.trim()).filter(Boolean);
+    function slug(s) {
+      const map = { 'ə': 'e', 'ı': 'i', 'ö': 'o', 'ü': 'u', 'ğ': 'g', 'ş': 's', 'ç': 'c', 'İ': 'i' };
+      return String(s).toLocaleLowerCase('az').replace(/[əıöüğşçİ]/g, c => map[c] || c).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+    function autoId() {
+      if (editing && editing.id) return;
+      const cat = V('eCat');
+      document.getElementById('eId').value = (cat.endsWith('_susa') ? 'susa-' : '') + slug(V('eNameAZ'));
+    }
+    function prevImg() { const p = document.getElementById('ePrev'); p.src = V('eImg'); p.style.visibility = V('eImg') ? 'visible' : 'hidden'; }
+    function readImg(inp) {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      if (API.live && f.size > 4 * 1024 * 1024) { alert('Şəkil 4 MB-dan böyükdür.'); inp.value = ''; return; }
+      if (!API.live && f.size > 400 * 1024 && !confirm('Şəkil ' + Math.round(f.size / 1024) + ' KB-dır. Brauzer yaddaşı tez dola bilər. Yenə də əlavə edilsin? (Daha yaxşısı: şəkli images/ qovluğuna qoyub yolunu yazmaq.)')) { inp.value = ''; return; }
+      const r = new FileReader();
+      r.onload = () => { document.getElementById('eImg').value = r.result; prevImg(); };
+      r.readAsDataURL(f);
+    }
+    function openEdit(cat, id) {
+      const it = cat ? (categoryData[cat] || []).find(x => x.id === id) : null;
+      editing = it ? { cat, id } : null;
+      document.getElementById('editTitle').innerText = it ? 'Redaktə: ' + it.name.AZ : 'Yeni məkan';
+      const set = (k, v) => { document.getElementById(k).value = v || ''; };
+      set('eCat', cat || document.getElementById('fCat').value);
+      set('eId', it ? it.id : '');
+      document.getElementById('eId').disabled = !!it;
+      ['AZ', 'ENG', 'RU'].forEach(l => { set('eName' + l, it && it.name[l]); set('eShort' + l, it && it.short && it.short[l]); set('eDesc' + l, it && it.desc && it.desc[l]); });
+      set('eImg', it && it.img); set('eGallery', it && (it.gallery || []).filter(g => !String(g).startsWith('data:')).join('\n'));
+      set('ePhones', it && (it.phones || []).join('\n')); set('eInsta', it && it.instagram); set('eTiktok', it && it.tiktok);
+      document.getElementById('eHidden').checked = !!(it && it.hidden);
+      document.getElementById('eFile').value = '';
+      document.getElementById('eErr').innerText = '';
+      prevImg();
+      document.getElementById('editModal').classList.add('on');
+    }
+    function closeEdit() { document.getElementById('editModal').classList.remove('on'); }
+    async function saveEdit() {
+      const err = m => { document.getElementById('eErr').innerText = m; };
+      const cat = V('eCat'), id = slug(V('eId'));
+      if (!V('eNameAZ')) return err('AZ adı mütləqdir.');
+      if (!id) return err('ID boş ola bilməz.');
+      const isNew = !editing;
+      if ((isNew || editing.cat !== cat) && (categoryData[cat] || []).some(x => x.id === id)) return err('Bu kateqoriyada eyni ID ilə məkan var.');
+      const tri = p => { const o = {}; ['AZ', 'ENG', 'RU'].forEach(l => { o[l] = V(p + l) || V(p + 'AZ'); }); return o; };
+      const it = { id, img: V('eImg'), gallery: lines('eGallery'), name: tri('eName'), short: tri('eShort'), desc: tri('eDesc') };
+      if (!it.short.AZ) it.short = it.name;
+      if (!it.desc.AZ) it.desc = it.short;
+      if (it.img && !it.gallery.includes(it.img) && !it.img.startsWith('data:')) it.gallery.unshift(it.img);
+      const ph = lines('ePhones'); if (ph.length) it.phones = ph;
+      if (V('eInsta')) it.instagram = V('eInsta').replace(/^@/, '');
+      if (V('eTiktok')) it.tiktok = V('eTiktok').replace(/^@/, '');
+      if (document.getElementById('eHidden').checked) it.hidden = true;
+      try { await API.adminSavePlace(cat, it, editing); } catch (e) { return err('Xəta: ' + e.message); }
+      closeEdit();
+      document.getElementById('fCat').value = cat;
+      renderPlaces();
+    }
+
+    // ---- İxrac (data.js / data-susa.js) ----
+    function download(name, text) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript;charset=utf-8' }));
+      a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    }
+    function exportData(city) {
+      const keys = Object.keys(categoryData).filter(k => city === 'susa' ? k.endsWith('_susa') : !k.endsWith('_susa'));
+      const out = {};
+      keys.forEach(k => { out[k] = categoryData[k]; });
+      if (city === 'susa') {
+        download('data-susa.js', '// Şuşa datası. data.js-dən SONRA yüklənir və oradakı boş Şuşa kateqoriyalarını doldurur.\n// ENG və RU mətni yoxdursa, sayt avtomatik AZ mətni göstərir.\nObject.assign(categoryData, ' + JSON.stringify(out, null, 2) + ');\n');
+      } else {
+        ['restaurants_susa', 'hotels_susa', 'shops_susa', 'parks_susa', 'beauty_susa', 'landmarks_susa'].forEach(k => { out[k] = []; });
+        download('data.js', '// Saytın bütün məkan datası. Yeni məkan əlavə etmək üçün uyğun kateqoriyanın massivinə obyekt əlavə et.\n// Sahələr: id, img (kart şəkli), gallery (bütün şəkillər), name, short (kartda), desc (detal səhifəsində),\n// phones (telefonlar), instagram, tiktok, hidden (true olsa saytda görünmür).\nconst categoryData = ' + JSON.stringify(out, null, 2) + ';\n');
+      }
+      alert('Fayl endirildi. Layihədəki köhnə faylın yerinə qoyun. Sonra "Dəyişiklikləri sıfırla" ilə brauzerdəki müvəqqəti dəyişiklikləri təmizləyə bilərsiniz.');
+    }
+
+    // ---- İstifadəçilər ----
+    let usersCache = [];
+    async function renderUsers() {
+      const list = usersCache = await API.adminUsers();
+      document.getElementById('userRows').innerHTML = list.length ? list.map(u => `<tr><td><b>${esc(u.name)}</b>${u.role === 'admin' ? ' <span class="pill new">Admin</span>' : ''}</td><td>${esc(u.email)}</td>
+        <td class="hide-m">${dt(u.created)}</td><td class="hide-m">${dt(u.lastLogin)}</td>
+        <td>${u.blocked ? '<span class="pill off">Bloklanıb</span>' : '<span class="pill">Aktiv</span>'}</td>
+        <td>${u.role === 'admin' ? '' : `<div class="acts"><button class="btn ghost sm" onclick="blockUser('${esc(u.email)}')">${u.blocked ? 'Blokdan çıxar' : 'Blokla'}</button>
+        <button class="btn red sm" onclick="delUser('${esc(u.email)}')">Sil</button></div>`}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="empty">Hələ istifadəçi yoxdur.</td></tr>';
+    }
+    async function blockUser(email) {
+      const u = usersCache.find(x => x.email === email);
+      try { await API.adminBlockUser(email, !(u && u.blocked)); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderUsers();
+    }
+    async function delUser(email) {
+      if (!confirm(email + ' silinsin?')) return;
+      try { await API.adminDeleteUser(email); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderUsers();
+    }
+
+    // ---- Rəylər ----
+    async function renderReviews() {
+      const list = await API.adminReviews();
+      document.getElementById('reviewRows').innerHTML = list.length ? list.map(r => `<tr><td>${esc(nameOf(r.cat, r.pid))}</td><td>${esc(r.name)}<br><small style="color:var(--sub)">${esc(r.email)}</small></td>
+        <td style="color:#d6962c">${'★'.repeat(r.rating)}</td><td>${esc(r.text)}</td><td class="hide-m">${dt(r.date)}</td>
+        <td><button class="btn red sm" onclick="delReview('${esc(r.cat)}','${esc(r.pid)}','${esc(r.id)}')">Sil</button></td></tr>`).join('')
+        : '<tr><td colspan="6" class="empty">Hələ rəy yoxdur.</td></tr>';
+    }
+    async function delReview(cat, pid, id) {
+      if (!confirm('Rəy silinsin?')) return;
+      try { await API.deleteReview(cat, pid, id); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderReviews();
+    }
+
+    // ---- Dəstək söhbətləri ----
+    async function renderSupport() {
+      const log = (await API.adminChats()).filter(s => s.messages && s.messages.length);
+      document.getElementById('supportList').innerHTML = log.length ? log.map((s, i) => {
+        const first = (s.messages.find(m => m.role === 'user') || {}).text || '—';
+        return `<div style="border-bottom:1px solid var(--line);"><div style="display:flex;gap:12px;align-items:center;padding:12px;cursor:pointer;" onclick="document.getElementById('ch${i}').classList.toggle('on')">
+          <i class="fa-solid fa-comments" style="color:var(--brand)"></i><div style="flex:1"><b>${esc(s.user || 'Qonaq')}</b> · <small style="color:var(--sub)">${dt(s.started)} · ${s.messages.length} mesaj</small><br><span style="color:var(--sub)">${esc(first.slice(0, 120))}</span></div><i class="fa-solid fa-chevron-down"></i></div>
+          <div class="chat" id="ch${i}">${s.messages.map(m => `<p><b>${m.role === 'user' ? 'İstifadəçi' : 'Köməkçi' + (m.src === 'ai' ? ' (Sİ)' : '')}:</b> ${esc(m.text)}</p>`).join('')}</div></div>`;
+      }).join('') : '<p class="empty">Hələ söhbət yoxdur.</p>';
+    }
+    async function clearSupport() {
+      if (!confirm('Bütün dəstək söhbətləri silinsin?')) return;
+      try { await API.adminClearChats(); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderSupport();
+    }
+
+    // ---- Parametrlər ----
+    function renderSettings() {
+      const s = AZT.settings();
+      document.getElementById('stKey').value = s.aiKey; document.getElementById('stModel').value = s.aiModel; document.getElementById('stMail').value = s.supportEmail;
+    }
+    function saveSettings() {
+      AZT.set(AZT.K.settings, { aiKey: V('stKey'), aiModel: V('stModel') || 'gemini-2.5-flash', supportEmail: V('stMail') });
+      const m = document.getElementById('stMsg'); m.innerText = 'Saxlanıldı'; setTimeout(() => { m.innerText = ''; }, 2000);
+    }
+    async function changePass() {
+      const e = m => { document.getElementById('pwChErr').innerText = m; };
+      const old = document.getElementById('pwOld').value;
+      const saved = AZT.get(AZT.K.adminPass, null) || await AZT.hash(AZT.DEFAULT_ADMIN_PASS);
+      if (!API.live && await AZT.hash(old) !== saved) return e('Hazırkı parol yanlışdır.');
+      const n = document.getElementById('pwNew').value;
+      if (n.length < 6) return e('Yeni parol ən azı 6 simvol olmalıdır.');
+      if (n !== document.getElementById('pwNew2').value) return e('Yeni parollar eyni deyil.');
+      if (API.live) { try { await API.changePassword(old, n); } catch (x) { return e(x.message); } }
+      else AZT.set(AZT.K.adminPass, await AZT.hash(n));
+      ['pwOld', 'pwNew', 'pwNew2'].forEach(id => { document.getElementById(id).value = ''; });
+      e(''); alert('Parol dəyişdirildi.');
+    }
+
+    // Server rejimində yalnız brauzer yaddaşına aid hissələr gizlədilir
+    if (API.live) {
+      document.getElementById('emailRow').style.display = '';
+      document.getElementById('loginHint').textContent = 'AzTurizm Guide idarəetmə paneli. Admin hesabının e-poçtu və parolu ilə daxil olun.';
+      document.querySelectorAll('#localWarn, #aiCard, #s_places [onclick^="exportData"], #s_places [onclick^="resetOverrides"]').forEach(el => { el.style.display = 'none'; });
+    }
+    API.init().catch(() => {}).then(async () => {
+      if (API.live) {
+        // Saytda artıq admin kimi daxil olunubsa, təkrar parol istənmir
+        if (localStorage.getItem(API.TOKEN_KEY)) { try { await API.adminUsers(); return start(); } catch (e) {} }
+      } else if (sessionStorage.getItem('azt_admin_ok') === '1') return start();
+      document.getElementById(API.live ? 'adEmail' : 'pw').focus();
+    });
+  </script>
+</body>
+</html>

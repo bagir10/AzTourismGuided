@@ -1,0 +1,20 @@
+# Gizli açarlar
+.env
+.env.*
+!.env.example
+client_secret*.json
+
+# Asılılıqlar və işləmə zamanı yaranan fayllar
+node_modules/
+backend/uploads/
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+
+# Sistem faylları
+.DS_Store
+Thumbs.db
