@@ -785,7 +785,7 @@ body.dark-theme .sf-sum .danger { background: #3a1714; } body.dark-theme .sf-sum
 @media (max-width: 560px) { .rule-grid.four, .sf-sum { grid-template-columns: 1fr; } }
 /* ---------- Yol yoldaşı ---------- */
 .buddy-hero { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
-.buddy-filters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 14px; padding: 18px 20px 2px; margin-bottom: 24px; }
+.buddy-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 14px; padding: 18px 20px 2px; margin-bottom: 24px; }
 a.tab { text-decoration: none; }
 .buddy-card { background: var(--card-bg); border-radius: 20px; box-shadow: var(--shadow); padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .buddy-top { display: flex; align-items: center; gap: 10px; color: var(--text-main); }
@@ -806,7 +806,7 @@ a.tab { text-decoration: none; }
 .buddy-contact b { width: 100%; }
 .buddy-contact a { color: var(--brand); font-weight: 600; overflow-wrap: anywhere; }
 .buddy-modal { width: min(620px, 100%); }
-@media (max-width: 900px) { .buddy-filters { grid-template-columns: 1fr 1fr; } .buddy-own { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .buddy-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .buddy-own { grid-template-columns: minmax(0, 1fr); } }
 
 #p_buddy .page-pad { padding-left: 24px; padding-right: 24px; }
 @media (max-width: 560px) { #p_buddy .page-pad { padding-left: 16px; padding-right: 16px; } #buddyTabs .tab { padding: 12px 10px; font-size: 13px; } }
