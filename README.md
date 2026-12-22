@@ -24,6 +24,7 @@
 | `js/data.js`, `js/data-susa.js` | Məkanlar (Xankəndi, Şuşa) |
 | `js/zones-data.js` | Qadağan zonalar və təhlükəsizlik qaydaları |
 | `js/map.js` | Xəritə səhifəsi (MapLibre + OpenFreeMap) |
+| `js/buddy.js` | Yol yoldaşı elanları və müraciətləri |
 | `js/geo-data.js` | Məkanların koordinatları (OpenStreetMap) |
 | **`js/api.js`** | **Backend ilə əlaqə: serverə gedən bütün sorğular yalnız bu fayldadır** |
 | `js/config.js` | Admin e-poçtu, Sİ və Google Maps parametrləri |

@@ -6,6 +6,7 @@ const { bizObject, listTours, placesByCategory, findBusiness } = require('../ser
 const bookings = require('../services/bookings');
 const tours = require('../services/tours');
 const trips = require('../services/trips');
+const buddies = require('../services/buddies');
 const { storeImage } = require('../services/images');
 const { notify } = require('../services/notify');
 const { removeOAuth } = require('../services/oauth');
@@ -47,6 +48,10 @@ router.delete('/tours/:id', async (req, res) => res.json(await tours.remove(req.
 
 // ---- Fərdi sorğular ----
 router.get('/trip-requests', async (req, res) => res.json(await trips.all()));
+
+// ---- Yol yoldaşı elanları (moderasiya) ----
+router.get('/buddies', async (req, res) => res.json(await buddies.adminList()));
+router.delete('/buddies/:id', async (req, res) => { await buddies.adminRemove(req.params.id); res.json({}); });
 
 // ---- Dəstək ----
 router.get('/support', async (req, res) => res.json(await docs('chats', 'started')));

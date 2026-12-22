@@ -75,5 +75,15 @@ const DEMO = {
       program: [['1-ci gün', 'parks_xankendi', 'xankendi-zefer-parki'], ['2-ci gün', 'landmarks_susa', 'susa-susa-qalasi'], ['2-ci gün', 'parks_susa', 'susa-cidir-duzu'], ['3-cü gün', 'landmarks_xankendi', 'qirxqiz-dagi']] }
   ],
 
+  // Yol yoldaşı elanları (uydurma adlar). inDays: bu gündən neçə gün sonra başlayır
+  buddies: [
+    { id: 'bp-demo-1', name: 'Aysel (demo)', userEmail: 'demo-aysel@demo.az', fromCity: 'Bakı', city: 'xankendi', inDays: 12, days: 3, people: 3, transport: 'car', budget: 'mid',
+      note: 'Xankəndinə 3 günlük gedirəm, tarixi yerləri gəzib dincəlmək istəyirəm, yol yoldaşı axtarıram.' },
+    { id: 'bp-demo-2', name: 'Murad (demo)', userEmail: 'demo-murad@demo.az', fromCity: 'Gəncə', city: 'susa', inDays: 20, days: 2, people: 1, transport: 'bus', budget: 'low',
+      note: 'Şuşada qala, Cıdır düzü və ev-muzeyləri görmək istəyirəm. Avtobusla gedirəm.' },
+    { id: 'bp-demo-3', name: 'Leyla (demo)', userEmail: 'demo-leyla@demo.az', fromCity: 'Sumqayıt', city: 'both', inDays: 30, days: 4, people: 2, transport: 'share', budget: 'amount', budgetAmount: 300,
+      note: 'Foto çəkməyi sevənlər üçün: Şuşa və Xankəndi, yol xərcini bölüşürük.' }
+  ],
+
   zones: []
 };

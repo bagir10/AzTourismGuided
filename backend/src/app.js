@@ -28,6 +28,7 @@ api.use('/businesses', require('./routes/businesses'));
 api.use('/biz', require('./routes/biz'));
 api.use('/tours', require('./routes/tours'));
 api.use('/trip-requests', require('./routes/trips'));
+api.use('/buddies', require('./routes/buddies'));
 api.use('/places', require('./routes/places'));
 api.use('/reviews', require('./routes/reviews'));
 api.use('/favorites', require('./routes/favorites'));

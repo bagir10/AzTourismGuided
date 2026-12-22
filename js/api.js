@@ -71,7 +71,7 @@ const API = {
   async deleteAccount() {
     if (API.live) { await API.req('DELETE', '/auth/me'); localStorage.removeItem(API.TOKEN_KEY); return; }
     const u = AZT.currentUser();
-    if (u) AZT.saveUsers(AZT.users().filter(x => x.email !== u.email));
+    if (u) { AZT.saveUsers(AZT.users().filter(x => x.email !== u.email)); API._buddyDropUser(u.email); }
     localStorage.removeItem(AZT.K.session);
   },
   _pub(u) { return { name: u.name, email: u.email, phone: u.phone || '' }; },
@@ -279,7 +279,7 @@ const API = {
   },
   async adminDeleteUser(email) {
     if (API.live) return API.req('DELETE', '/admin/users/' + encodeURIComponent(email));
-    AZT.saveUsers(AZT.users().filter(x => x.email !== email));
+    AZT.saveUsers(AZT.users().filter(x => x.email !== email)); API._buddyDropUser(email);
   },
 
   // =================================================================
@@ -291,6 +291,10 @@ const API = {
       const ids = new Set(OFFICIAL_ZONES.map(z => z.id));
       AZT.set(AZT.K.zones, OFFICIAL_ZONES.concat(AZT.get(AZT.K.zones, []).filter(z => !ids.has(z.id))));
       AZT.set('azt_zones_v', ZONES_VERSION);
+    }
+    if (!API.live && typeof DEMO !== 'undefined' && !AZT.get(AZT.K.buddyPosts, null)) {
+      const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      AZT.set(AZT.K.buddyPosts, DEMO.buddies.map(({ inDays, ...p }, i) => Object.assign({ status: 'open', demo: true, budgetAmount: null, phone: '', createdAt: Date.now() - i, dateFrom: day(inDays) }, p)));
     }
     if (API.live || AZT.get(AZT.K.seeded, false) || typeof DEMO === 'undefined') return;
     const ph = await AZT.hash('demo123');
@@ -579,6 +583,110 @@ const API = {
   async adminDeleteZone(id) {
     if (API.live) return API.req('DELETE', '/admin/zones/' + encodeURIComponent(id));
     AZT.set(AZT.K.zones, AZT.get(AZT.K.zones, []).filter(z => z.id !== id)); return {};
+  },
+
+  // =================================================================
+  // YOL YOLDAŞI (server qaydaları: backend/src/services/buddies.js)
+  // post.status: open | closed. request.status: pending → accepted | declined
+  // contact yalnız qəbul olunmuş müraciətdə qayıdır.
+  // =================================================================
+  async buddies() {
+    if (API.live) return API.req('GET', '/buddies');
+    const me = AZT.currentUser(), { posts, reqs, view, past } = API._buddyDb();
+    return posts.filter(p => p.status === 'open' && !past(p) && !(AZT.findUser(p.userEmail) || {}).blocked).map(p => {
+      const my = me && reqs.find(r => r.postId === p.id && r.userEmail === me.email);
+      return Object.assign(view(p), { mine: !!me && p.userEmail === me.email, myRequest: my ? my.status : null });
+    });
+  },
+  async myBuddies() {
+    if (API.live) return API.req('GET', '/buddies/mine');
+    const me = API._buddyMe(), { posts, reqs, view, past, contact } = API._buddyDb();
+    return {
+      posts: posts.filter(p => p.userEmail === me.email).map(p => Object.assign(view(p), { past: past(p), requests: reqs.filter(r => r.postId === p.id)
+        .map(r => ({ id: r.id, name: r.name, message: r.message, status: r.status, createdAt: r.createdAt, contact: r.status === 'accepted' ? contact(r) : null })) })),
+      requests: reqs.filter(r => r.userEmail === me.email).map(r => {
+        const p = posts.find(x => x.id === r.postId);
+        return p && { id: r.id, message: r.message, status: r.status, createdAt: r.createdAt, post: view(p), contact: r.status === 'accepted' ? contact(p) : null };
+      }).filter(Boolean)
+    };
+  },
+  async createBuddy(data) {
+    if (API.live) return API.req('POST', '/buddies', data);
+    await API.wait();
+    const me = API._buddyMe(), { posts, past } = API._buddyDb();
+    API._buddyText(data.note, data.fromCity);
+    if (posts.filter(p => p.userEmail === me.email && p.status === 'open' && !past(p)).length >= 5) API.fail('TOO_MANY');
+    const p = Object.assign({}, data, { id: 'bp' + Date.now().toString(36), userEmail: me.email, name: me.name, status: 'open', createdAt: Date.now() });
+    AZT.set(AZT.K.buddyPosts, [p].concat(posts)); return p;
+  },
+  async setBuddyStatus(id, status) {
+    if (API.live) return API.req('PATCH', '/buddies/' + encodeURIComponent(id), { status });
+    const { posts, own } = API._buddyDb(); own(id).status = status; AZT.set(AZT.K.buddyPosts, posts);
+  },
+  async deleteBuddy(id) {
+    if (API.live) return API.req('DELETE', '/buddies/' + encodeURIComponent(id));
+    API._buddyDb().own(id); API._buddyDrop(p => p.id === id);
+  },
+  async joinBuddy(id, { message, phone }) {
+    if (API.live) return API.req('POST', '/buddies/' + encodeURIComponent(id) + '/requests', { message, phone });
+    await API.wait();
+    const me = API._buddyMe(), { posts, reqs, joinable } = API._buddyDb(), p = posts.find(x => x.id === id);
+    if (!p) API.fail('NOT_FOUND');
+    if (p.userEmail === me.email) API.fail('OWN_POST');
+    API._buddyText(message); joinable(p);
+    if (reqs.some(r => r.postId === id && r.userEmail === me.email)) API.fail('ALREADY');
+    AZT.set(AZT.K.buddyReqs, [{ id: 'br' + Date.now().toString(36), postId: id, userEmail: me.email, name: me.name, message, phone, status: 'pending', createdAt: Date.now() }].concat(reqs));
+  },
+  async answerBuddy(reqId, action) {
+    if (API.live) return API.req('POST', '/buddies/requests/' + encodeURIComponent(reqId) + '/' + action);
+    const { reqs, own, joinable } = API._buddyDb(), r = reqs.find(x => x.id === reqId); if (!r) API.fail('NOT_FOUND');
+    const p = own(r.postId);
+    if (r.status !== 'pending') API.fail('NOT_PENDING');
+    if (action === 'accept') joinable(p);
+    r.status = action === 'accept' ? 'accepted' : 'declined'; AZT.set(AZT.K.buddyReqs, reqs);
+  },
+  async withdrawBuddy(reqId) {
+    if (API.live) return API.req('DELETE', '/buddies/requests/' + encodeURIComponent(reqId));
+    const me = API._buddyMe();
+    AZT.set(AZT.K.buddyReqs, AZT.get(AZT.K.buddyReqs, []).filter(r => !(r.id === reqId && r.userEmail === me.email && r.status !== 'declined')));
+  },
+  async adminBuddies() {
+    if (API.live) return API.req('GET', '/admin/buddies');
+    const { posts, reqs, view, past } = API._buddyDb();
+    return posts.map(p => Object.assign(view(p), { author: { name: p.name, email: p.userEmail }, past: past(p), requestCount: reqs.filter(r => r.postId === p.id).length }));
+  },
+  async adminDeleteBuddy(id) {
+    if (API.live) return API.req('DELETE', '/admin/buddies/' + encodeURIComponent(id));
+    API._buddyDrop(p => p.id === id);
+  },
+  // ---- Test rejiminin köməkçiləri ----
+  _buddyMe() { return AZT.currentUser() || API.fail('UNAUTHORIZED'); },
+  _buddyDb() {
+    const posts = AZT.get(AZT.K.buddyPosts, []), reqs = AZT.get(AZT.K.buddyReqs, []);
+    const past = p => p.dateFrom < new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+    const taken = p => reqs.filter(r => r.postId === p.id && r.status === 'accepted').length;
+    return {
+      posts, reqs, past,
+      view: p => { const { userEmail, phone, name, ...open } = p; return Object.assign(open, { author: { name }, taken: taken(p) }); },
+      contact: x => ({ name: x.name, email: x.userEmail, phone: x.phone || (AZT.findUser(x.userEmail) || {}).phone || '' }),
+      own: id => { const me = API._buddyMe(); return posts.find(p => p.id === id && p.userEmail === me.email) || API.fail('NOT_FOUND'); },
+      joinable: p => { if (p.status !== 'open' || past(p)) API.fail('NOT_OPEN'); if (taken(p) >= p.people) API.fail('FULL'); }
+    };
+  },
+  _buddyText(...texts) {
+    texts.forEach(t => {
+      const s = String(t).replace(/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b|\b20\d{2}-\d{2}-\d{2}\b/g, ' | ');
+      if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(s) || /\d(?:[\s().+-]*\d){8,}/.test(s)) API.fail('CONTACT_IN_TEXT');
+    });
+  },
+  _buddyDrop(match) {
+    const posts = AZT.get(AZT.K.buddyPosts, []), gone = new Set(posts.filter(match).map(p => p.id));
+    AZT.set(AZT.K.buddyPosts, posts.filter(p => !gone.has(p.id)));
+    AZT.set(AZT.K.buddyReqs, AZT.get(AZT.K.buddyReqs, []).filter(r => !gone.has(r.postId)));
+  },
+  _buddyDropUser(email) {
+    API._buddyDrop(p => p.userEmail === email);
+    AZT.set(AZT.K.buddyReqs, AZT.get(AZT.K.buddyReqs, []).filter(r => r.userEmail !== email));
   },
 
   _patch(id, fn) {

@@ -1,5 +1,5 @@
 // Testlər üçün: supabase-js sorğu qurucusunun istifadə etdiyimiz hissəsi, yaddaşdakı PostgreSQL (PGlite) üzərində.
-// Sxem supabase_schema.sql-dən götürülür, ona görə məhdudiyyətlər və foreign key-lər realdır.
+// Sxem supabase_schema.sql və miqrasiya faylından götürülür, ona görə məhdudiyyətlər və foreign key-lər realdır.
 const fs = require('fs');
 const path = require('path');
 
@@ -79,7 +79,8 @@ module.exports = async function fakeSupabase() {
   const { PGlite } = await import('@electric-sql/pglite');
   const pg = new PGlite();
   await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-  await pg.exec(fs.readFileSync(path.join(__dirname, '..', 'supabase_schema.sql'), 'utf8'));
+  // Miqrasiya iki dəfə işlədilir: təkrar işlətmək təhlükəsiz olmalıdır
+  for (const f of ['supabase_schema.sql', 'supabase_migration_travel_buddy.sql', 'supabase_migration_travel_buddy.sql']) await pg.exec(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
   // Supabase Auth təqlidi: users[token] = Auth istifadəçisi
   const users = {}, deleted = [];
   const byId = id => Object.values(users).filter(u => u.id === id);

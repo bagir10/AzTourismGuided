@@ -25,6 +25,7 @@
         <a href="#/explore" data-nav="explore" data-i18n="nav_explore">Kəşf Et</a>
         <a href="#/tours" data-nav="tours" data-i18n="nav_tours">Tur paketlər</a>
         <a href="#/custom" data-nav="custom" data-i18n="nav_custom">Fərdi səyahət</a>
+        <a href="#/buddy" data-nav="buddy" data-i18n="nav_buddy">Yol yoldaşı</a>
         <a href="#/map" data-nav="map" data-i18n="nav_map">Xəritə</a>
         <a href="#/safety" data-nav="safety" data-i18n="nav_safety">Təhlükəsizlik</a>
       </nav>
@@ -54,6 +55,7 @@
     <a href="#/explore" data-nav="explore" onclick="closeMobileNav()"><i class="fa-solid fa-compass"></i> <span data-i18n="nav_explore">Kəşf Et</span></a>
     <a href="#/tours" data-nav="tours" onclick="closeMobileNav()"><i class="fa-solid fa-suitcase-rolling"></i> <span data-i18n="nav_tours">Tur paketlər</span></a>
     <a href="#/custom" data-nav="custom" onclick="closeMobileNav()"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="nav_custom">Fərdi səyahət</span></a>
+    <a href="#/buddy" data-nav="buddy" onclick="closeMobileNav()"><i class="fa-solid fa-user-group"></i> <span data-i18n="nav_buddy">Yol yoldaşı</span></a>
     <a href="#/map" data-nav="map" onclick="closeMobileNav()"><i class="fa-solid fa-map-location-dot"></i> <span data-i18n="nav_map">Xəritə</span></a>
     <a href="#/safety" data-nav="safety" onclick="closeMobileNav()"><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="nav_safety">Təhlükəsizlik</span></a>
     <a href="#/account" data-nav="account" onclick="closeMobileNav()"><i class="fa-solid fa-user"></i> <span data-i18n="nav_account">Kabinet</span></a>
@@ -233,6 +235,17 @@
       </div>
     </div>
 
+    <!-- ================= YOL YOLDAŞI ================= -->
+    <div id="p_buddy" class="page">
+      <div class="page-hero"><div class="wrap buddy-hero"><div><h1 data-i18n="bd_title">Yol yoldaşı</h1><p data-i18n="bd_desc"></p></div>
+        <button class="btn btn-light" onclick="openBuddyForm()" data-i18n="bd_new">+ Elan yerləşdir</button></div></div>
+      <div class="wrap page-pad">
+        <div class="tabs" id="buddyTabs"></div>
+        <div class="demo-note"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="bd_safety"></span></div>
+        <div id="buddyBody"></div>
+      </div>
+    </div>
+
     <!-- ================= XƏRİTƏ ================= -->
     <div id="p_map" class="page">
       <div class="map-layout" id="mapLayout">
@@ -289,7 +302,7 @@
           <p data-i18n="footer_desc">Şuşa və Xankəndi üzrə turizm bələdçisi.</p>
         </div>
         <div><h5 data-i18n="footer_explore">Kəşf et</h5><div class="footer-links">
-          <a href="#/explore" data-i18n="nav_explore">Kəşf Et</a><a href="#/tours" data-i18n="nav_tours">Tur paketlər</a><a href="#/custom" data-i18n="nav_custom">Fərdi səyahət</a><a href="#/map" data-i18n="nav_map">Xəritə</a></div></div>
+          <a href="#/explore" data-i18n="nav_explore">Kəşf Et</a><a href="#/tours" data-i18n="nav_tours">Tur paketlər</a><a href="#/custom" data-i18n="nav_custom">Fərdi səyahət</a><a href="#/buddy" data-i18n="nav_buddy">Yol yoldaşı</a><a href="#/map" data-i18n="nav_map">Xəritə</a></div></div>
         <div><h5 data-i18n="footer_help">Kömək</h5><div class="footer-links">
           <a onclick="openSupport()" data-i18n="help_center">Kömək və dəstək</a><a href="#/safety" data-i18n="nav_safety">Təhlükəsizlik</a><a onclick="openSupport('terms')" data-i18n="auth_terms_link">Şərtlər</a></div></div>
         <div><h5 data-i18n="footer_biz">Biznes üçün</h5><div class="footer-links">
@@ -383,6 +396,9 @@
     </div>
   </aside>
 
+  <!-- Yol yoldaşı: elan və müraciət forması -->
+  <div class="modal-overlay" id="buddyModal"><div class="modal-box buddy-modal" id="buddyModalBox" role="dialog" aria-modal="true"></div></div>
+
   <!-- Hesabın silinməsi -->
   <div class="modal-overlay" id="deleteAccountModal">
     <div class="modal-box" style="text-align:center;">
@@ -411,5 +427,6 @@
   <script src="js/booking.js"></script>
   <script src="js/features.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/buddy.js"></script>
 </body>
 </html>

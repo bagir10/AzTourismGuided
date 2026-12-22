@@ -187,6 +187,80 @@ test('Google girişi: yeni hesab, təhlükəsiz birləşdirmə, rədd halları',
   assert.equal((await call('GET', '/js/google-auth.js')).status, 200);
 });
 
+test('yol yoldaşı: elan, müraciət, əlaqənin gizliliyi, moderasiya', async () => {
+  const reg = async (name, email) => (await call('POST', '/v1/auth/register', { name, email, password: 'secret1' })).data.token;
+  const [owner, guest, third] = [await reg('Aysel', 'aysel@t.az'), await reg('Murad', 'murad@t.az'), user]; // qeydiyyat limiti dolmasın deyə üçüncü hesab mövcuddur
+  assert.ok(owner && guest);
+  const post = { city: 'both', fromCity: 'Bakı', dateFrom: day(10), days: 3, people: 1, transport: 'car', budget: 'amount', budgetAmount: 250, note: 'Tarixi yerləri gəzirəm, 25.12.2026 - 28.12.2026 uyğundur', phone: '+994 50 111 22 33' };
+
+  assert.equal((await call('POST', '/v1/buddies', post)).status, 401);
+  assert.equal((await call('GET', '/v1/buddies/mine')).status, 401);
+  for (const bad of [{ dateFrom: day(-3) }, { days: 0 }, { people: 11 }, { city: 'baki' }, { budgetAmount: '' }, { note: '' }, { phone: 'abc' }])
+    assert.equal((await call('POST', '/v1/buddies', { ...post, ...bad }, owner)).status, 400, JSON.stringify(bad));
+  for (const note of ['zəng edin 050 123 45 67', 'yazın: a@b.az', '+994(50)123-45-67'])
+    assert.equal((await call('POST', '/v1/buddies', { ...post, note }, owner)).data.error.code, 'CONTACT_IN_TEXT', note);
+  const made = await call('POST', '/v1/buddies', post, owner);
+  assert.equal(made.status, 201);
+  const id = made.data.id;
+
+  // Açıq siyahıda əlaqə məlumatı və istifadəçi id-si yoxdur
+  const open = await call('GET', '/v1/buddies');
+  assert.equal(open.data.length, 1);
+  assert.doesNotMatch(JSON.stringify(open.data), /aysel@t\.az|111 22 33|user_id|userId|phone|email/);
+  assert.equal(open.data[0].author.name, 'Aysel');
+
+  const ask = (token, body = { message: 'Mən də gəlmək istəyirəm', phone: '+994 55 444 55 66' }) => call('POST', `/v1/buddies/${id}/requests`, body, token);
+  assert.equal((await ask()).status, 401);
+  assert.equal((await ask(owner)).data.error.code, 'OWN_POST');
+  assert.equal((await ask(guest, { message: 'nömrəm 0501234567' })).data.error.code, 'CONTACT_IN_TEXT');
+  const r1 = (await ask(guest)).data, r2 = (await ask(third)).data;
+  assert.equal((await ask(guest)).data.error.code, 'ALREADY');
+  assert.equal((await call('GET', '/v1/buddies', undefined, guest)).data[0].myRequest, 'pending');
+
+  // Qəbuldan əvvəl heç bir tərəf digərinin əlaqəsini görmür
+  const mine = async t => (await call('GET', '/v1/buddies/mine', undefined, t)).data;
+  assert.doesNotMatch(JSON.stringify(await mine(owner)), /murad@t\.az|444 55 66/);
+  assert.doesNotMatch(JSON.stringify(await mine(guest)), /aysel@t\.az|111 22 33/);
+  // Başqası cavab verə, elanı dəyişə və silə bilməz
+  assert.equal((await call('POST', `/v1/buddies/requests/${r1.id}/accept`, undefined, guest)).status, 404);
+  assert.equal((await call('PATCH', '/v1/buddies/' + id, { status: 'closed' }, guest)).status, 404);
+  assert.equal((await call('DELETE', '/v1/buddies/' + id, undefined, guest)).status, 404);
+  assert.equal((await call('DELETE', '/v1/buddies/requests/' + r1.id, undefined, third)).status, 404);
+
+  assert.equal((await call('POST', `/v1/buddies/requests/${r1.id}/accept`, undefined, owner)).data.contact.email, 'murad@t.az');
+  assert.deepEqual((await mine(guest)).requests[0].contact, { name: 'Aysel', email: 'aysel@t.az', phone: '+994 50 111 22 33' });
+  assert.equal((await mine(third)).requests[0].contact, null);
+  assert.equal((await call('POST', `/v1/buddies/requests/${r1.id}/decline`, undefined, owner)).data.error.code, 'NOT_PENDING');
+  assert.equal((await call('POST', `/v1/buddies/requests/${r2.id}/accept`, undefined, owner)).data.error.code, 'FULL');
+  assert.equal((await call('POST', `/v1/buddies/requests/${r2.id}/decline`, undefined, owner)).data.status, 'declined');
+  assert.equal((await call('DELETE', '/v1/buddies/requests/' + r2.id, undefined, third)).status, 404);
+
+  // Bağlı elan siyahıdan çıxır, yenidən açmaq olur
+  await call('PATCH', '/v1/buddies/' + id, { status: 'closed' }, owner);
+  assert.equal((await call('GET', '/v1/buddies')).data.length, 0);
+  assert.equal((await call('PATCH', '/v1/buddies/' + id, { status: 'open' }, owner)).data.status, 'open');
+  // Bloklanmış müəllifin elanı görünmür
+  await call('POST', '/v1/admin/users/aysel@t.az/block', { blocked: true }, admin);
+  assert.equal((await call('GET', '/v1/buddies')).data.length, 0);
+  await call('POST', '/v1/admin/users/aysel@t.az/block', { blocked: false }, admin);
+
+  assert.equal((await call('GET', '/v1/admin/buddies', undefined, guest)).status, 403);
+  assert.equal((await call('DELETE', '/v1/admin/buddies/' + id, undefined, guest)).status, 403);
+  const adm = (await call('GET', '/v1/admin/buddies', undefined, admin)).data[0];
+  assert.equal(adm.author.email, 'aysel@t.az');
+  assert.equal(adm.requestCount, 2);
+  assert.equal((await call('DELETE', '/v1/admin/buddies/' + id, undefined, admin)).status, 200);
+  assert.deepEqual((await mine(guest)).requests, []);
+
+  // Hesab silinəndə elanı da silinir; anon açarı cədvəlləri oxuya bilmir
+  await call('POST', '/v1/buddies', post, third);
+  assert.equal((await call('DELETE', '/v1/auth/me', undefined, third)).status, 200);
+  assert.equal((await call('GET', '/v1/buddies')).data.length, 0);
+  await fake.pg.exec('set role anon');
+  await assert.rejects(fake.pg.query('select * from public.buddy_posts'), /permission denied/);
+  await fake.pg.exec('reset role');
+});
+
 test('HTML və CSS-dəki bütün yerli yollar mövcuddur və paylanır', async () => {
   const fs = require('fs'), path = require('path');
   const root = path.join(__dirname, '..', '..');

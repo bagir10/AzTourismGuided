@@ -65,6 +65,11 @@
         <div class="note">Turistin fərdi səyahət sorğusu 3 tur şirkətinə göndərilir. Burada bütün sorğuları və gələn təklifləri görürsünüz.</div>
         <div id="reqList"></div>
       </section>
+      <section class="sec" id="s_buddies">
+        <div class="note">İstifadəçilərin yol yoldaşı elanları. Qaydalara uyğun olmayanları silin: elanla birlikdə ona gələn müraciətlər də silinir. Müəllifi tam dayandırmaq üçün <b>İstifadəçilər</b> bölməsində bloklayın.</div>
+        <div class="bar"><select id="buddyFilter" onchange="renderBuddies()"><option value="">Hamısı</option><option value="open">Açıq</option><option value="closed">Bağlı / keçmiş</option></select></div>
+        <div class="box"><table><thead><tr><th>Müəllif</th><th>Səfər</th><th>Mətn</th><th>Status</th><th></th></tr></thead><tbody id="buddyRows"></tbody></table></div>
+      </section>
       <section class="sec" id="s_tickets">
         <div class="note">Sİ köməkçi həll edə bilmədikdə turist "Operatora yönləndir" ilə müraciət göndərir. Cavab yazın: turist onu kabinetində "Müraciətlərim" bölməsində görəcək (real sistemdə e-poçt/SMS də göndəriləcək).</div>
         <div id="ticketList"></div>
@@ -193,7 +198,7 @@
       restaurants_xankendi: 'Restoranlar · Xankəndi', hotels_xankendi: 'Hotellər · Xankəndi', parks_xankendi: 'Parklar · Xankəndi', beauty_xankendi: 'Gözəllik · Xankəndi', landmarks_xankendi: 'Tarixi məkanlar · Xankəndi',
       restaurants_susa: 'Restoranlar · Şuşa', hotels_susa: 'Hotellər · Şuşa', parks_susa: 'Parklar · Şuşa', beauty_susa: 'Gözəllik · Şuşa', landmarks_susa: 'Tarixi məkanlar · Şuşa'
     };
-    const TABS = [['dash', 'Panel', 'fa-gauge'], ['bookings', 'Rezervlər', 'fa-calendar-check'], ['biz', 'Bizneslər', 'fa-briefcase'], ['tours', 'Tur paketlər', 'fa-suitcase-rolling'], ['requests', 'Fərdi sorğular', 'fa-paper-plane'], ['tickets', 'Müraciətlər', 'fa-life-ring'], ['zones', 'Təhlükəli zonalar', 'fa-triangle-exclamation'], ['places', 'Məkanlar', 'fa-location-dot'], ['users', 'İstifadəçilər', 'fa-users'], ['reviews', 'Rəylər', 'fa-star'], ['support', 'Dəstək söhbətləri', 'fa-headset'], ['settings', 'Parametrlər', 'fa-gear']];
+    const TABS = [['dash', 'Panel', 'fa-gauge'], ['bookings', 'Rezervlər', 'fa-calendar-check'], ['biz', 'Bizneslər', 'fa-briefcase'], ['tours', 'Tur paketlər', 'fa-suitcase-rolling'], ['requests', 'Fərdi sorğular', 'fa-paper-plane'], ['buddies', 'Yol yoldaşı', 'fa-user-group'], ['tickets', 'Müraciətlər', 'fa-life-ring'], ['zones', 'Təhlükəli zonalar', 'fa-triangle-exclamation'], ['places', 'Məkanlar', 'fa-location-dot'], ['users', 'İstifadəçilər', 'fa-users'], ['reviews', 'Rəylər', 'fa-star'], ['support', 'Dəstək söhbətləri', 'fa-headset'], ['settings', 'Parametrlər', 'fa-gear']];
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const dt = t => t ? new Date(t).toLocaleString('az-AZ', { dateStyle: 'short', timeStyle: 'short' }) : '—';
     const nameOf = (cat, id) => { const it = (categoryData[cat] || []).find(x => x.id === id); return it ? it.name.AZ : id; };
@@ -242,7 +247,7 @@
       location.hash = k;
       document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === k));
       document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === 's_' + k));
-      Promise.resolve(({ biz: renderBiz, tours: renderTours, requests: renderRequests, tickets: renderTickets, zones: renderZones, bookings: renderBookings, dash: renderDash, places: renderPlaces, users: renderUsers, reviews: renderReviews, support: renderSupport, settings: renderSettings })[k]())
+      Promise.resolve(({ biz: renderBiz, tours: renderTours, requests: renderRequests, buddies: renderBuddies, tickets: renderTickets, zones: renderZones, bookings: renderBookings, dash: renderDash, places: renderPlaces, users: renderUsers, reviews: renderReviews, support: renderSupport, settings: renderSettings })[k]())
         .catch(e => { if (e.status === 401) return adminLogout(); alert('Xəta: ' + e.message); });
     }
 
@@ -294,6 +299,22 @@
         <table style="margin-top:10px"><thead><tr><th>Şirkət</th><th>Təklif</th><th>Status</th></tr></thead><tbody>${r.sentTo.map(s => { const o = r.offers.find(x => x.bizId === s.bizId);
           return `<tr><td>${esc(s.bizName)}</td><td>${o ? '<b>' + o.price + ' AZN</b> · ' + esc(o.desc) : '<span style="color:var(--sub)">Gözlənilir</span>'}</td><td>${o ? (o.status === 'accepted' ? '<span class="pill">Seçildi</span>' : o.status === 'declined' ? '<span class="pill off">Seçilmədi</span>' : '<span class="pill new">Göndərilib</span>') : ''}</td></tr>`; }).join('')}</tbody></table></div>`).join('')
         : '<p class="empty">Hələ sorğu yoxdur.</p>';
+    }
+
+    // ---- Yol yoldaşı ----
+    async function renderBuddies() {
+      const f = document.getElementById('buddyFilter').value, CITY = { susa: 'Şuşa', xankendi: 'Xankəndi', both: 'Şuşa + Xankəndi' };
+      const isOpen = p => p.status === 'open' && !p.past;
+      const list = (await API.adminBuddies()).filter(p => !f || (f === 'open') === isOpen(p));
+      document.getElementById('buddyRows').innerHTML = list.length ? list.map(p => `<tr><td><b>${esc(p.author.name)}</b>${p.demo ? ' <span class="pill warn">DEMO</span>' : ''}<br><small>${esc(p.author.email)}</small><br><small style="color:var(--sub)">${dt(p.createdAt)}</small></td>
+        <td>${esc(p.fromCity)} → ${CITY[p.city]}<br><small>${esc(p.dateFrom)} · ${p.days} gün · ${p.people} nəfər</small></td><td style="max-width:380px;overflow-wrap:anywhere">${esc(p.note)}</td>
+        <td>${isOpen(p) ? '<span class="pill">Açıq</span>' : `<span class="pill off">${p.past ? 'Vaxtı keçib' : 'Bağlı'}</span>`}<br><small>${p.requestCount} müraciət</small></td>
+        <td><button class="btn red sm" onclick="delBuddy('${esc(p.id)}')">Sil</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Elan yoxdur.</td></tr>';
+    }
+    async function delBuddy(id) {
+      if (!confirm('Elan və ona gələn müraciətlər silinsin?')) return;
+      try { await API.adminDeleteBuddy(id); } catch (e) { alert('Xəta: ' + e.message); }
+      renderBuddies();
     }
 
     // ---- Müraciətlər ----

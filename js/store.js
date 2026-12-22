@@ -19,6 +19,8 @@ const AZT = {
     tours: 'azt_tours',               // tur paketləri (AzTurizm + şirkətlər)
     requests: 'azt_trip_requests',    // fərdi səyahət sorğuları və təkliflər
     tickets: 'azt_tickets',           // operatora müraciətlər
+    buddyPosts: 'azt_buddy_posts',    // yol yoldaşı elanları
+    buddyReqs: 'azt_buddy_requests',  // elanlara qoşulma müraciətləri
     zones: 'azt_zones',               // təhlükəli / qadağan zonalar
     seeded: 'azt_demo_seeded'         // demo data yazılıbmı
   },

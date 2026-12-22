@@ -8,7 +8,7 @@ const config = require('./config');
 
 // Yalnız bu fayllar açıqdır (backend/, .env və digər fayllar heç vaxt paylanmır)
 const FILES = ['index.html', 'admin.html', 'biznes.html', 'css/style.css', 'css/panel.css', 'js/app.js', 'js/booking.js', 'js/features.js',
-  'js/i18n.js', 'js/google-auth.js', 'js/tour-form.js', 'js/data.js', 'js/data-susa.js', 'js/store.js', 'js/demo-data.js', 'js/zones-data.js', 'js/geo-data.js', 'js/map.js'];
+  'js/i18n.js', 'js/google-auth.js', 'js/tour-form.js', 'js/data.js', 'js/data-susa.js', 'js/store.js', 'js/demo-data.js', 'js/zones-data.js', 'js/geo-data.js', 'js/map.js', 'js/buddy.js'];
 
 // Brauzerə yalnız publishable (anon) açar verilə bilər
 function publicKey() {

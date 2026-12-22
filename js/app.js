@@ -226,6 +226,7 @@ function router() {
     case 'tour': showPage('p_tour', 'tours'); renderTourDetail(parts[1]); break;
     case 'custom': showPage('p_custom', 'custom'); renderCustom(q); break;
     case 'map': showPage('p_map', 'map'); renderMap(q); break;
+    case 'buddy': showPage('p_buddy', 'buddy'); renderBuddy(parts[1]); break;
     case 'safety': showPage('p_safety', 'safety'); renderSafety(); break;
     case 'account': showPage('p_account', 'account'); accTab = parts[1] || 'overview'; renderAccount(); break;
     case 'book': if (!bk) { location.replace('#/'); return; } showPage('p_book', ''); renderBooking(); break;
