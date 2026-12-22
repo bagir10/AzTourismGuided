@@ -293,49 +293,6 @@ async function pickOffer(reqId, offerId, company, price) {
   try { await API.acceptOffer(reqId, offerId); alert(d.offer_done); location.hash = '#/account/bookings'; } catch (e) { alert(d.bk_err_send); }
 }
 
-// ---------------- XƏRİTƏ ----------------
-let mapCat = 'all', mapSel = null, zonesCache = [];
-async function renderMap(q) {
-  try { zonesCache = await API.publicZones(); } catch (e) { zonesCache = []; }
-  if (q && q.get('place')) { const [c, id] = q.get('place').split('|'); mapSel = { catKey: c, id }; }
-  renderMapList();
-  if (mapSel) mapShow(mapSel.catKey, mapSel.id, true);
-  else { document.getElementById('mapFrame').src = mapEmbedUrl('Şuşa, Azərbaycan'); document.getElementById('mapCard').classList.remove('show'); }
-}
-function renderMapList() {
-  const d = T();
-  const chips = [['all', d.all_places, 'fa-layer-group']].concat(CAT_TYPES.map(c => [c.k, d[c.t], c.icon]), zonesCache.length ? [['zones', d.map_zone, 'fa-triangle-exclamation']] : []);
-  document.getElementById('mapChips').innerHTML = chips.map(([k, t, i]) => `<button class="chip ${mapCat === k ? 'on' : ''}" onclick="mapCat='${k}'; renderMapList()"><i class="fa-solid ${i}"></i> ${esc(t)}</button>`).join('');
-  const q = document.getElementById('mapSearch').value.trim().toLocaleLowerCase('az');
-  let html = '';
-  if (mapCat === 'all' || mapCat === 'zones') html += zonesCache.filter(z => !q || L(z.title).toLocaleLowerCase('az').includes(q)).map(z => `<div class="map-item zone" onclick="mapZone('${z.id}')"><i class="fa-solid fa-triangle-exclamation" style="color:var(--coral);font-size:22px;width:58px;text-align:center"></i><div><b>${esc(L(z.title))}</b><small>${esc(d['lvl_' + z.level] || '')} · ${esc(z.area || '')}</small></div></div>`).join('');
-  if (mapCat !== 'zones') {
-    const rows = [];
-    CAT_TYPES.forEach(c => { if (mapCat !== 'all' && mapCat !== c.k) return; ['susa', 'xankendi'].forEach(city => (categoryData[c.k + '_' + city] || []).forEach(it => { if (!q || (it.name.AZ + ' ' + L(it.name)).toLocaleLowerCase('az').includes(q)) rows.push([c.k + '_' + city, it]); })); });
-    html += rows.slice(0, 300).map(([c, it]) => `<div class="map-item ${mapSel && mapSel.catKey === c && mapSel.id === it.id ? 'on' : ''}" onclick="mapShow('${c}','${it.id}')"><img src="${esc(itemImg(it))}" alt="" loading="lazy" onerror="imgFallback(this,'${c}','${it.id}')"><div><b>${esc(L(it.name))}</b><small>${esc(routeTypeLabel(c))}</small></div></div>`).join('');
-  }
-  document.getElementById('mapItems').innerHTML = html || `<p class="muted" style="padding:18px">${esc(d.search_empty)}</p>`;
-}
-function mapShow(catKey, id, noList) {
-  const d = T(), it = getEntity(catKey, id); if (!it) return;
-  mapSel = { catKey, id };
-  const q = placeQuery(catKey, it);
-  document.getElementById('mapFrame').src = mapEmbedUrl(q, it.lat, it.lng);
-  const card = document.getElementById('mapCard');
-  card.innerHTML = `<img src="${esc(itemImg(it))}" alt="" onerror="imgFallback(this,'${catKey}','${id}')"><div style="flex:1;min-width:0"><b>${esc(L(it.name))}</b><br><small class="muted">${esc(routeTypeLabel(catKey))}</small>
-    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><a class="btn btn-primary btn-sm" href="#/place/${catKey}/${id}">${esc(d.a_open)}</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${mapLink(q, it.lat, it.lng)}">${esc(d.map_open)}</a></div></div>`;
-  card.classList.add('show');
-  if (!noList) renderMapList();
-}
-function mapZone(id) {
-  const d = T(), z = zonesCache.find(x => x.id === id); if (!z) return;
-  const q = z.lat && z.lng ? z.lat + ',' + z.lng : (z.title.AZ || z.area) + ', ' + (z.city === 'susa' ? 'Şuşa' : 'Xankəndi') + ', Azərbaycan';
-  document.getElementById('mapFrame').src = mapEmbedUrl(q, z.lat, z.lng);
-  const card = document.getElementById('mapCard');
-  card.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--coral);font-size:30px"></i><div><b style="color:var(--coral)">${esc(L(z.title))}</b> <span class="lvl ${esc(z.level)}">${esc(d['lvl_' + z.level])}</span><br><small>${esc(L(z.desc))}</small></div>`;
-  card.classList.add('show');
-}
-
 // ---------------- TƏHLÜKƏSİZLİK ----------------
 let sfCat = 'all', sfCity = 'all';
 async function renderSafety() {

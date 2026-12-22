@@ -157,6 +157,7 @@ async function toggleFav(k) {
   try { favs = await API.toggleFavorite(k); } catch (e) { return; }
   updateFavUI();
   if (currentPageId === 'p_account') renderAccount();
+  if (currentPageId === 'p_map') renderMapList();
 }
 function updateFavUI() {
   const d = T();

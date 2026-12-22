@@ -933,5 +933,9 @@ translations.AZ.a_emerg = translations.AZ.a_emerg.replace('</ul>', "<li><a href=
 translations.ENG.a_emerg = translations.ENG.a_emerg.replace('</ul>', "<li><a href='tel:805'>805</a> – ANAMA (mines, suspicious objects)</li></ul>");
 translations.RU.a_emerg = translations.RU.a_emerg.replace('</ul>', "<li><a href='tel:805'>805</a> – ANAMA (мины, подозрительные предметы)</li></ul>");
 
+Object.assign(translations.AZ, {"map_results":"Nəticələr","map_filters":"Filtrlər","map_cats":"Kateqoriya","map_city":"Şəhər","map_only_geo":"Yalnız xəritədə yeri olanlar","map_only_fav":"Yalnız sevimlilər","map_reset":"Sıfırla","map_show":"Xəritədə göstər","map_more":"Ətraflı","map_legend":"Xəritə izahı","map_nogeo":"Dəqiq yeri hələ qeyd olunmayıb","map_missing":"{n} nəticənin dəqiq yeri yoxdur, marker qoyulmayıb.","map_back":"Xəritəyə qayıt","map_close":"Bağla"});
+Object.assign(translations.ENG, {"map_results":"Results","map_filters":"Filters","map_cats":"Category","map_city":"City","map_only_geo":"Only places with a map location","map_only_fav":"Favourites only","map_reset":"Reset","map_show":"Show on map","map_more":"Details","map_legend":"Map legend","map_nogeo":"Exact location not recorded yet","map_missing":"{n} results have no exact location and no marker.","map_back":"Back to the map","map_close":"Close"});
+Object.assign(translations.RU, {"map_results":"Результаты","map_filters":"Фильтры","map_cats":"Категория","map_city":"Город","map_only_geo":"Только с отметкой на карте","map_only_fav":"Только избранное","map_reset":"Сбросить","map_show":"На карте","map_more":"Подробнее","map_legend":"Обозначения","map_nogeo":"Точное место пока не указано","map_missing":"Без точного места и маркера: {n}.","map_back":"Назад к карте","map_close":"Закрыть"});
+
 // Çatışmayan açarlar üçün AZ-a qayıt
 ['ENG', 'RU'].forEach(l => { Object.keys(translations.AZ).forEach(k => { if (translations[l][k] == null) translations[l][k] = translations.AZ[k]; }); });

@@ -23,6 +23,8 @@
 | `admin.html`, `biznes.html`, `css/panel.css`, `js/tour-form.js` | Admin və biznes panelləri |
 | `js/data.js`, `js/data-susa.js` | Məkanlar (Xankəndi, Şuşa) |
 | `js/zones-data.js` | Qadağan zonalar və təhlükəsizlik qaydaları |
+| `js/map.js` | Xəritə səhifəsi (MapLibre + OpenFreeMap) |
+| `js/geo-data.js` | Məkanların koordinatları (OpenStreetMap) |
 | **`js/api.js`** | **Backend ilə əlaqə: serverə gedən bütün sorğular yalnız bu fayldadır** |
 | `js/config.js` | Admin e-poçtu, Sİ və Google Maps parametrləri |
 | `js/store.js`, `js/demo-data.js` | Yalnız test rejimi (server qoşulanda lazım olmayacaq) |
