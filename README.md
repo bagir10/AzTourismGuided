@@ -19,18 +19,18 @@
 
 | Fayl | Nə üçündür |
 |---|---|
-| `index.html`, `style.css`, `app.js`, `booking.js`, `features.js`, `i18n.js` | Sayt |
-| `admin.html`, `biznes.html`, `panel.css`, `tour-form.js` | Admin və biznes panelləri |
-| `data.js`, `data-susa.js` | Məkanlar (Xankəndi, Şuşa) |
-| `zones-data.js` | Qadağan zonalar və təhlükəsizlik qaydaları |
-| **`api.js`** | **Backend ilə əlaqə: serverə gedən bütün sorğular yalnız bu fayldadır** |
-| `config.js` | Admin e-poçtu, Sİ və Google Maps parametrləri |
-| `store.js`, `demo-data.js` | Yalnız test rejimi (server qoşulanda lazım olmayacaq) |
+| `index.html`, `css/style.css`, `js/app.js`, `js/booking.js`, `js/features.js`, `js/i18n.js` | Sayt |
+| `admin.html`, `biznes.html`, `css/panel.css`, `js/tour-form.js` | Admin və biznes panelləri |
+| `js/data.js`, `js/data-susa.js` | Məkanlar (Xankəndi, Şuşa) |
+| `js/zones-data.js` | Qadağan zonalar və təhlükəsizlik qaydaları |
+| **`js/api.js`** | **Backend ilə əlaqə: serverə gedən bütün sorğular yalnız bu fayldadır** |
+| `js/config.js` | Admin e-poçtu, Sİ və Google Maps parametrləri |
+| `js/store.js`, `js/demo-data.js` | Yalnız test rejimi (server qoşulanda lazım olmayacaq) |
 | **`backend/README.md`** | **Server, endpoint-lər və Supabase quraşdırılması** |
 
 ## Backend necə qoşulur
 
-1. Server hazır olanda `api.js`-də `const API_BASE = ''` sətrinə serverin ünvanını yazın, məsələn `'https://api.azturizm.az/v1'`.
+1. Server hazır olanda `js/api.js`-də `const API_BASE = ''` sətrinə serverin ünvanını yazın, məsələn `'https://api.azturizm.az/v1'`.
 2. Endpoint-lər `api.js`-dəki formatda qurulmalıdır. Onda frontend-də başqa dəyişiklik lazım olmur.
 3. `API_BASE` boş olanda sayt test rejimində işləyir. Hər endpoint hazır olduqca yoxlamaq olar.
 

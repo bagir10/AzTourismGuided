@@ -4,7 +4,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = path.join(__dirname, '..', '..');
-const src = ['data.js', 'data-susa.js', 'zones-data.js', 'demo-data.js'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+const src = ['data.js', 'data-susa.js', 'zones-data.js', 'demo-data.js'].map(f => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
 const ctx = vm.createContext({});
 vm.runInContext(src + '\n;this.out = { places: categoryData, zones: OFFICIAL_ZONES, safety: SAFETY, businesses: DEMO.businesses, tours: DEMO.tours };', ctx);
 const out = ctx.out;

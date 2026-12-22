@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex">
   <title>AzTurizm Guide — Admin panel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="icon" href="logo.png">
+  <link rel="icon" href="images/logo.png">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
 
   <!-- PANEL -->
   <div id="app">
-    <div class="top"><img src="logo.png" alt=""><b>AzTurizm <span>Admin</span></b><div class="sp"></div><a href="index.html" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Sayt</a><a href="#" onclick="adminLogout();return false;"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</a></div>
+    <div class="top"><img src="images/logo.png" alt=""><b>AzTurizm <span>Admin</span></b><div class="sp"></div><a href="index.html" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Sayt</a><a href="#" onclick="adminLogout();return false;"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</a></div>
     <div class="tabs" id="tabs"></div>
     <main>
       <div class="note warn" id="localWarn"><b>Diqqət:</b> server olmadığı üçün burada edilən dəyişikliklər yalnız bu brauzerdə görünür. Hamı üçün daimi etmək istəyirsinizsə, <b>Məkanlar</b> bölməsində <b>data.js yüklə</b> və <b>data-susa.js yüklə</b> düymələri ilə faylları endirib layihədəki köhnə faylların yerinə qoyun.</div>
@@ -181,13 +181,13 @@
     <div class="err" id="zErr"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;"><button class="btn ghost" onclick="document.getElementById('zoneModal').classList.remove('on')">Ləğv et</button><button class="btn" onclick="saveZone()">Yadda saxla</button></div></div></div>
 
-  <script src="data.js"></script>
-  <script src="data-susa.js"></script>
-  <script src="store.js"></script>
-  <script src="demo-data.js"></script>
-  <script src="zones-data.js"></script>
-  <script src="api.js"></script>
-  <script src="tour-form.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/data-susa.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/zones-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/tour-form.js"></script>
   <script>
     const CATS = {
       restaurants_xankendi: 'Restoranlar · Xankəndi', hotels_xankendi: 'Hotellər · Xankəndi', parks_xankendi: 'Parklar · Xankəndi', beauty_xankendi: 'Gözəllik · Xankəndi', landmarks_xankendi: 'Tarixi məkanlar · Xankəndi',

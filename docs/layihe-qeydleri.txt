@@ -6,27 +6,14 @@ AZTURIZM GUIDE: LAYİHƏ QEYDLƏRİ (yeni söhbətə köçürmək üçün)
 Sayt Azərbaycan dilində yazılır; interfeys AZ, ENG, RU. Dizayn: yaşıl "təbiət" üslubu (tovillage.az-dan ilham), Poppins şrifti.
 Sayt yerli işləyir: proje/index.html brauzerdə açılır (zip-in içindən açmayın, əvvəlcə çıxarın).
 
-2. FAYL QURULUŞU (proje qovluğu) — QOVLUQSUZ: GitHub-a asan yükləmək üçün bütün fayllar kökdədir (yalnız images/ qovluqdur)
-  index.html          ← sayt (yalnız HTML quruluşu)
-  admin.html          ← admin panel (standart parol admin123)
-  biznes.html         ← biznes paneli (otel, qonaq evi, restoran, tur şirkəti, turoperator)
-  data.js, data-susa.js ← məkan datası (Xankəndi / Şuşa)
-  style.css       ← saytın bütün dizaynı (rənglər :root-da)
-  panel.css       ← admin və biznes panellərinin dizaynı
-  config.js        ← ADMIN_EMAILS, AI_ENDPOINT, GOOGLE_MAPS_KEY
-  i18n.js          ← bütün tərcümələr
-  app.js           ← əsas: naviqasiya (#/ ünvanları), ana səhifə, kəşf et, detal, rəylər, giriş, dəstək, dil/tema
-  booking.js       ← rezerv və ödəniş, marşrut paneli
-  features.js      ← tur paketləri, fərdi səyahət (3 təklif + Sİ plan), kabinet, xəritə, təhlükəsizlik
-  tour-form.js     ← tur paketi forması (admin + biznes)
-  api.js           ← backend qatı. API_BASE boşdursa test rejimi (localStorage)
-  store.js         ← test rejimi yaddaşı (köhnə admin-store.js)
-  demo-data.js     ← DEMO şirkətlər və turlar (yalnız test)
-  zones-data.js    ← Təhlükəsizlik: 12 aktiv qadağan zona, giriş/dron qaydaları, əlaqə, mənbələr (22.12.2026). Yeniləyəndə ZONES_VERSION artır
-  logo.png     ← loqo
-  images/             ← şəkillər (dəyişməyib)
-  BACKEND-TAPSIRIQ.md ← backend üçün bütün endpoint-lər
-  Köhnə fayllar (silinə bilər): admin-store.js, api.js (kök qovluqda)
+2. FAYL QURULUŞU
+  index.html, admin.html (standart test parolu admin123), biznes.html ← kökdə (GitHub Pages üçün)
+  js/        ← api, app, booking, config, data, data-susa, demo-data, features, google-auth, i18n, store, tour-form, zones-data
+  css/       ← style.css (sayt), panel.css (admin və biznes panelləri)
+  images/    ← şəkillər və logo.png
+  backend/   ← Node.js + Supabase server (bax backend/README.md)
+  docs/      ← bu qeydlər
+  zones-data.js yenilənəndə ZONES_VERSION artırılır
 
 3. SƏHİFƏLƏR (#/ ünvanları)
   #/ ana səhifə (hero + axtarış kartı: Turlar / Məkanlar / Fərdi səyahət), #/explore, #/place/kat/id, #/tours, #/tour/id,

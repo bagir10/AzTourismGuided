@@ -25,7 +25,7 @@ npm start
 `AI_ENDPOINT='/v1/ai/ask'` edir, `data.js` / `data-susa.js`-i boş göndərir: məkanlar yalnız bazadan gəlir.
 Diskdəki fayllar dəyişmir (GitHub Pages test rejimində qalır).
 
-Sayt ayrı hostinqdədirsə: `api.js`-də `API_BASE`, `config.js`-də `AI_ENDPOINT` yazın, `.env`-də `CORS_ORIGINS`-ə saytın origin-ini əlavə edin.
+Sayt ayrı hostinqdədirsə: `js/api.js`-də `API_BASE`, `js/config.js`-də `AI_ENDPOINT` yazın, `.env`-də `CORS_ORIGINS`-ə saytın origin-ini əlavə edin.
 
 ## Admin girişi (vacib)
 
@@ -64,7 +64,7 @@ Webhook: `POST /v1/payments/webhook`, başlıq `X-Signature` = gövdənin HMAC-S
 
 ## Seed
 
-`seed/data.json` frontend-dəki `data.js`, `data-susa.js`, `zones-data.js`, `demo-data.js`-dən yaradılıb
+`seed/data.json` frontend-dəki `js/` qovluğunun `data.js`, `data-susa.js`, `zones-data.js`, `demo-data.js` fayllarından yaradılıb
 (`npm run seed:export` ilə yenilənir). `npm run seed` mövcud yazıları dəyişmir; məkanlar və zonalar yalnız boş bazaya yazılır.
 `SEED_DEMO=true` demo şirkət və turları əlavə edir (parol `demo123`) — real istifadədə `false` edin.
 

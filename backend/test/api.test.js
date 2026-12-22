@@ -183,15 +183,35 @@ test('Google girişi: yeni hesab, təhlükəsiz birləşdirmə, rədd halları',
 
   assert.equal((await call('DELETE', '/v1/auth/me', undefined, first.data.token)).status, 200);
   assert.ok(fake.auth.deleted.includes('auth-yeni@gmail.com'));
-  assert.match((await call('GET', '/config.js')).data, /const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";/);
-  assert.equal((await call('GET', '/google-auth.js')).status, 200);
+  assert.match((await call('GET', '/js/config.js')).data, /const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";/);
+  assert.equal((await call('GET', '/js/google-auth.js')).status, 200);
+});
+
+test('HTML və CSS-dəki bütün yerli yollar mövcuddur və paylanır', async () => {
+  const fs = require('fs'), path = require('path');
+  const root = path.join(__dirname, '..', '..');
+  const refs = new Set();
+  for (const page of ['index.html', 'admin.html', 'biznes.html', 'css/style.css', 'css/panel.css']) {
+    const text = fs.readFileSync(path.join(root, page), 'utf8');
+    for (const m of text.matchAll(/(?:src|href)="([^"#?$'{]+\.(?:js|css|png|jpe?g|webp|html))(?:#[^"]*)?"|url\('([^')]+)'\)/g)) {
+      const ref = m[1] || m[2];
+      if (!/^(https?:|data:)/.test(ref)) refs.add(path.posix.join(path.posix.dirname(page), ref));
+    }
+  }
+  assert.ok(refs.size > 15);
+  // Bəzi fon şəkillərinin ehtiyat variantı var (url(a), url(b)): ən azı HTML/JS/CSS faylları hamısı olmalıdır
+  for (const ref of refs) {
+    if (ref.startsWith('images/') && !fs.existsSync(path.join(root, ref))) continue;
+    assert.ok(fs.existsSync(path.join(root, ref)), ref + ' diskdə yoxdur');
+    assert.equal((await fetch(base + '/' + ref)).status, 200, ref);
+  }
 });
 
 test('frontend paylanır, gizli fayllar paylanmır', async () => {
-  assert.match((await call('GET', '/api.js')).data, /const API_BASE = '\/v1';/);
-  assert.match((await call('GET', '/data.js')).data, /const categoryData = \{\};/);
-  assert.match((await call('GET', '/config.js')).data, /const AI_ENDPOINT = '\/v1\/ai\/ask';/);
-  for (const p of ['/backend/.env', '/backend/package.json', '/BACKEND-TAPSIRIQ.md', '/images/../backend/server.js']) {
+  assert.match((await call('GET', '/js/api.js')).data, /const API_BASE = '\/v1';/);
+  assert.match((await call('GET', '/js/data.js')).data, /const categoryData = \{\};/);
+  assert.match((await call('GET', '/js/config.js')).data, /const AI_ENDPOINT = '\/v1\/ai\/ask';/);
+  for (const p of ['/backend/.env', '/backend/package.json', '/BACKEND-TAPSIRIQ.md', '/images/../backend/server.js', '/docs/layihe-qeydleri.txt', '/js/../backend/server.js']) {
     assert.equal((await call('GET', p)).status, 404, p);
   }
 });
