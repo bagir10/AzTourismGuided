@@ -445,6 +445,27 @@ div.mcard-img { display: flex; align-items: center; justify-content: center; fon
 .map-card img { width: 74px; height: 74px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
 .map-card .mcard-body { padding-right: 18px; }
 .map-card-x { position: absolute; top: 6px; right: 8px; border: none; background: none; color: var(--text-sub); cursor: pointer; font-size: 14px; }
+.map-locate { font-size: 17px; color: #333; }
+.map-locate.busy { color: #1a73e8; }
+.me-dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(26,115,232,.5), 0 2px 6px rgba(0,0,0,.35); flex-shrink: 0; }
+.me-marker { width: 20px; height: 20px; z-index: 3; box-shadow: 0 0 0 8px rgba(26,115,232,.22), 0 2px 8px rgba(0,0,0,.35); }
+.map-leg { display: flex; align-items: center; gap: 8px; padding: 3px 5px; }
+.map-leg .me-dot { margin: 0 3px; }
+.route-swatch { width: 22px; height: 5px; border-radius: 3px; background: #1a73e8; }
+.map-route { position: absolute; top: 12px; left: 36px; z-index: 4; width: 300px; max-width: calc(100% - 100px); background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 12px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+.map-route[hidden], .map-msg[hidden] { display: none; }
+.map-route-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.map-route-head button { border: none; background: var(--chip); color: var(--text-main); width: 30px; height: 30px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
+.map-route-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.map-route-modes button { height: 34px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-main); font: 500 13px var(--font); cursor: pointer; }
+.map-route-modes button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.map-route-sum { display: flex; align-items: baseline; gap: 10px; }
+.map-route-sum b { font-size: 22px; color: var(--brand); }
+.map-route-err { color: var(--coral); }
+.map-route a { color: var(--brand); font-weight: 600; }
+.map-route small { font-size: 11px; color: var(--text-sub); }
+.map-view.google .map-route { display: none; }
+.map-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; width: max-content; max-width: calc(100% - 40px); padding: 11px 16px; border-radius: 12px; background: rgba(20,27,16,.93); color: #fff; font-size: 13px; text-align: center; box-shadow: var(--shadow-lg); }
 @media (max-width: 560px) { .map-layout { height: calc(100vh - 64px); height: calc(100dvh - 64px); min-height: 480px; } }
 @media (max-width: 860px) {
   .map-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; width: auto; height: 46%; border-right: none; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px -12px rgba(0,0,0,.35); transition: height .25s ease; }
@@ -458,6 +479,8 @@ div.mcard-img { display: flex; align-items: center; justify-content: center; fon
   .map-legend { top: 96px; right: 10px; bottom: auto; max-height: 40%; }
   .map-card { top: 46px; left: 10px; right: 58px; bottom: auto; width: auto; min-width: 0; }
   .map-back { top: 10px; right: 10px; }
+  .map-route { top: auto; bottom: 158px; left: 10px; right: 10px; width: auto; max-width: none; padding: 10px 12px; gap: 7px; }
+  .map-msg { top: 30%; }
 }
 
 /* ---------- Təhlükəsizlik ---------- */
