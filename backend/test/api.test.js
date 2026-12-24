@@ -261,6 +261,99 @@ test('yol yoldaşı: elan, müraciət, əlaqənin gizliliyi, moderasiya', async 
   await fake.pg.exec('reset role');
 });
 
+test('bu gün: tədbirlər, yol xəbərləri, vaxtı keçənlər, iş saatı', async () => {
+  const at = h => new Date(Date.now() + h * 3600e3).toISOString();
+  const ev = { city: 'susa', type: 'concert', title: { AZ: 'Muğam', ENG: 'Mugham' }, startsAt: at(1), expiresAt: at(3), venue: 'Meydan', price: 0, source: 'Rəsmi elan' };
+  const ra = { city: 'both', type: 'closed', title: { AZ: 'Yol bağlıdır' }, desc: { AZ: 'Təmir' }, expiresAt: at(5), source: 'DYP' };
+  // Adi istifadəçi sessiyası birbaşa yaradılır (qeydiyyat limiti əvvəlki testlərdə dolur)
+  const guest = await require('../src/auth').createSession('user', (await db.one(db.from('users').select('id').eq('email', 'murad@t.az'))).id);
+  const post = (kind, b, t = admin) => call('POST', '/v1/admin/' + kind, b, t);
+  assert.equal((await post('events', ev, null)).status, 401);
+  assert.equal((await post('events', ev, guest)).status, 403);
+  for (const bad of [{ title: { ENG: 'x' } }, { source: '' }, { type: 'ice' }, { city: 'baki' }, { expiresAt: at(0.5) }, { startsAt: '2026-12-24T18:00' }, { price: -1 }])
+    assert.equal((await post('events', { ...ev, ...bad })).status, 400, JSON.stringify(bad));
+  assert.equal((await post('road-alerts', { ...ra, type: 'concert' })).status, 400);
+  assert.equal((await post('road-alerts', { ...ra, expiresAt: undefined })).status, 400);
+
+  const e1 = (await post('events', ev)).data, r1 = await post('road-alerts', ra);
+  assert.equal(r1.status, 201);
+  assert.deepEqual([e1.price, e1.startsAt, e1.venue], [0, ev.startsAt, 'Meydan']);
+  await post('events', { ...ev, startsAt: at(-5), expiresAt: at(-1), price: null });
+  await post('road-alerts', { ...ra, expiresAt: at(-1) });
+  // Sayta yalnız vaxtı keçməmişlər gedir, mənbə və yenilənmə vaxtı ilə
+  const pub = (await call('GET', '/v1/today')).data;
+  assert.deepEqual([pub.events.map(x => x.id), pub.alerts.map(x => x.id)], [[e1.id], [r1.data.id]]);
+  assert.ok(pub.events[0].source && Date.parse(pub.events[0].updatedAt) && pub.alerts[0].source && Date.parse(pub.alerts[0].updatedAt));
+  assert.equal((await call('GET', '/v1/admin/events', undefined, admin)).data.length, 2);
+
+  const changed = await call('PUT', '/v1/admin/events/' + e1.id, { ...ev, title: { AZ: 'Yeni ad' }, price: 12.5 }, admin);
+  assert.deepEqual([changed.data.title.AZ, changed.data.price, changed.data.createdAt], ['Yeni ad', 12.5, e1.createdAt]);
+  assert.equal((await call('PUT', '/v1/admin/events/yoxdur', ev, admin)).status, 404);
+  assert.equal((await call('DELETE', '/v1/admin/events/expired', undefined, guest)).status, 403);
+  for (const kind of ['events', 'road-alerts']) {
+    assert.equal((await call('DELETE', `/v1/admin/${kind}/expired`, undefined, admin)).data.deleted, 1);
+    assert.equal((await call('GET', '/v1/admin/' + kind, undefined, admin)).data.length, 1);
+  }
+  await call('DELETE', '/v1/admin/events/' + e1.id, undefined, admin);
+  assert.deepEqual((await call('GET', '/v1/today')).data.events, []);
+  await fake.pg.exec('set role anon');
+  await assert.rejects(fake.pg.query('select * from public.daily_events'), /permission denied/);
+  await fake.pg.exec('reset role');
+
+  // Məkanın iş saatı: yazılır, səhv format rədd olunur, null ilə silinir
+  const p = (await call('GET', '/v1/places')).data.restaurants_susa[0], url = `/v1/admin/places/${p.id}?cat=restaurants_susa`;
+  const week = ['', '09:00-18:00', '09:00-18:00', '09:00-18:00', '10:00-02:00', '00:00-24:00', ''];
+  assert.deepEqual((await call('PUT', url, { hours: week }, admin)).data.hours, week);
+  assert.deepEqual((await call('GET', '/v1/places')).data.restaurants_susa[0].hours, week);
+  for (const bad of [['09:00-18:00'], Array(7).fill('9-18'), Array(7).fill('25:00-26:00')]) assert.equal((await call('PUT', url, { hours: bad }, admin)).status, 400);
+  assert.equal((await call('PUT', url, { hours: null }, admin)).data.hours, null);
+});
+
+test('bu gün: hava məsləhəti, qiymətləndirmə və açıq məkan hesablaması (js/today.js)', () => {
+  const vm = require('node:vm'), ctx = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'today.js'), 'utf8'), ctx);
+  const plain = x => JSON.parse(JSON.stringify(x)); // başqa vm kontekstinin massivləri
+  const baku = s => Date.parse(s + ':00+04:00');
+  const week = ['', '09:00-18:00', '09:00-18:00', '09:00-18:00', '10:00-02:00', '00:00-24:00', '']; // 21.12.2026 bazar ertəsidir
+  const state = s => { const r = ctx.placeStatus(week, baku(s)); return [r.state, r.opens || r.closes].filter(Boolean).join(' '); };
+  assert.equal(state('2026-12-21T12:00'), 'closed');
+  assert.equal(state('2026-12-22T08:59'), 'later 09:00');
+  assert.equal(state('2026-12-22T09:00'), 'open 18:00');
+  assert.equal(state('2026-12-22T18:00'), 'closed');
+  assert.equal(state('2026-12-25T23:30'), 'open 02:00');
+  assert.equal(state('2026-12-26T12:00'), 'open 24:00');
+  assert.equal(state('2026-12-27T01:00'), 'closed');
+  assert.equal(ctx.placeStatus(['', '', '', '', '20:00-03:00', '', ''], baku('2026-12-26T02:59')).state, 'open'); // cümə gecəsindən keçir
+  assert.equal(ctx.placeStatus(null, 0).state, 'unknown');
+  assert.equal(ctx.placeStatus(['', '', '', '', '', '', ''], 0).state, 'unknown');
+
+  // temp(saat) və dəyişikliklərlə süni proqnoz; ölçmə 10:00-dadır
+  const weather = (temp, patch = {}, hour = 10) => {
+    const time = [], n = 48, pad = x => String(x).padStart(2, '0');
+    for (let i = 0; i < n; i++) time.push(`2026-05-${20 + Math.floor(i / 24)}T${pad(i % 24)}:00`);
+    const fill = v => time.map((t, i) => (typeof v === 'function' ? v(i % 24) : v));
+    const o = { code: 0, prob: 0, wind: 5, gust: 10, ...patch };
+    return ctx.parseWeather({
+      current: { time: `2026-05-20T${pad(hour)}:00`, temperature_2m: temp(hour), apparent_temperature: temp(hour), weather_code: 0, wind_speed_10m: 5, wind_gusts_10m: 10, is_day: hour < 20 ? 1 : 0 },
+      hourly: { time, temperature_2m: fill(temp), weather_code: fill(o.code), precipitation_probability: fill(o.prob), precipitation: fill(0), wind_speed_10m: fill(o.wind), wind_gusts_10m: fill(o.gust), is_day: fill(1) }
+    }, baku(`2026-05-20T${pad(hour)}:20`));
+  };
+  const check = (w, advice, verdict, kind) => assert.deepEqual([plain(ctx.weatherAdvice(w)), ctx.dayVerdict(w, []), ctx.pickKind(w)], [advice, verdict, kind]);
+  const mild = () => 20;
+  check(weather(mild), ['fine'], 'good', 'outdoor');
+  check(weather(h => (h >= 18 ? 11 : 20)), ['jacket'], 'good', 'outdoor');
+  check(weather(mild, { code: h => (h === 15 ? 61 : 0), prob: 80 }), ['umbrella'], 'caution', 'indoor');
+  check(weather(mild, { code: 61, prob: 10 }), ['fine'], 'good', 'outdoor'); // ehtimal azdır
+  check(weather(mild, { wind: 35 }), ['wind'], 'caution', 'indoor');
+  check(weather(mild, { code: 95, prob: 90 }), ['storm', 'umbrella'], 'bad', 'indoor');
+  check(weather(() => -2, { code: 73, prob: 90 }), ['ice', 'snow', 'cold'], 'caution', 'indoor');
+  check(weather(mild, {}, 21), ['fine'], 'good', 'evening');
+  assert.equal(weather(mild).hours[0].time, '2026-05-20T10:00');
+  assert.equal(weather(mild, {}, 23).hours.length, 12); // gecəyarısından sonrakı saatlar da var
+  assert.equal(ctx.dayVerdict(weather(mild), [{ type: 'closed' }]), 'caution');
+  assert.equal(ctx.dayVerdict(weather(mild), [{ type: 'closed', demo: true }]), 'good'); // demo xəbər nəticəyə təsir etmir
+});
+
 test('HTML və CSS-dəki bütün yerli yollar mövcuddur və paylanır', async () => {
   const fs = require('fs'), path = require('path');
   const root = path.join(__dirname, '..', '..');

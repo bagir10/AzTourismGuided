@@ -25,6 +25,7 @@
 | `js/zones-data.js` | Qadağan zonalar və təhlükəsizlik qaydaları |
 | `js/map.js` | Xəritə səhifəsi (MapLibre + OpenFreeMap) |
 | `js/buddy.js` | Yol yoldaşı elanları və müraciətləri |
+| `js/today.js` | "Bu gün" səhifəsi: hava (Open-Meteo), tövsiyə, açıq məkanlar, tədbirlər, yol xəbərləri |
 | `js/geo-data.js` | Məkanların koordinatları (OpenStreetMap) |
 | **`js/api.js`** | **Backend ilə əlaqə: serverə gedən bütün sorğular yalnız bu fayldadır** |
 | `js/config.js` | Admin e-poçtu, Sİ və Google Maps parametrləri |

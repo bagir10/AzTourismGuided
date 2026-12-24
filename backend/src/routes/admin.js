@@ -7,6 +7,7 @@ const bookings = require('../services/bookings');
 const tours = require('../services/tours');
 const trips = require('../services/trips');
 const buddies = require('../services/buddies');
+const today = require('../services/today');
 const { storeImage } = require('../services/images');
 const { notify } = require('../services/notify');
 const { removeOAuth } = require('../services/oauth');
@@ -52,6 +53,15 @@ router.get('/trip-requests', async (req, res) => res.json(await trips.all()));
 // ---- Yol yoldaşı elanları (moderasiya) ----
 router.get('/buddies', async (req, res) => res.json(await buddies.adminList()));
 router.delete('/buddies/:id', async (req, res) => { await buddies.adminRemove(req.params.id); res.json({}); });
+
+// ---- "Bu gün": tədbirlər (/events) və yol xəbərləri (/road-alerts) ----
+today.kinds.forEach(kind => {
+  router.get('/' + kind, async (req, res) => res.json(await today.adminList(kind)));
+  router.post('/' + kind, async (req, res) => res.status(201).json(await today.create(kind, req.body || {})));
+  router.delete(`/${kind}/expired`, async (req, res) => res.json(await today.removeExpired(kind)));
+  router.put(`/${kind}/:id`, async (req, res) => res.json(await today.update(kind, req.params.id, req.body || {})));
+  router.delete(`/${kind}/:id`, async (req, res) => { await today.remove(kind, req.params.id); res.json({}); });
+});
 
 // ---- Dəstək ----
 router.get('/support', async (req, res) => res.json(await docs('chats', 'started')));
@@ -104,6 +114,17 @@ router.put('/zones/:id', async (req, res) => {
 router.delete('/zones/:id', async (req, res) => { await db.run(db.from('zones').delete().eq('id', req.params.id)); res.json({}); });
 
 // ---- Məkanlar ----
+// İş saatı: 7 sətir (B.e. → Bazar), "09:00-18:00" və ya "" (bağlı). Hamısı boşdursa null (qeyd olunmayıb)
+function hours(v) {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v) || v.length !== 7) U.invalid('İş saatı: 7 gün olmalıdır');
+  const week = v.map(x => U.str(x, { max: 11 }));
+  week.filter(Boolean).forEach(x => {
+    const m = /^((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.exec(x);
+    if (!m || m[1] === m[2]) U.invalid('İş saatı düzgün deyil (məs. 09:00-18:00)');
+  });
+  return week.some(Boolean) ? week : null;
+}
 function placeData(p) {
   const name = U.tri(p.name, 200);
   if (!name.AZ) U.invalid('AZ adı mütləqdir');
@@ -112,7 +133,8 @@ function placeData(p) {
     name: { AZ: U.safeName(name.AZ), ENG: U.safeName(name.ENG), RU: U.safeName(name.RU) }, short: U.tri(p.short, 500), desc: U.tri(p.desc),
     phones: U.list(p.phones, 5).map(x => U.str(x, { max: 30 })).filter(Boolean),
     instagram: U.str(p.instagram, { max: 60 }).replace(/[^\w.]/g, ''), tiktok: U.str(p.tiktok, { max: 60 }).replace(/[^\w.@]/g, ''),
-    lat: U.optNum(p.lat, { min: -90, max: 90, name: 'lat' }), lng: U.optNum(p.lng, { min: -180, max: 180, name: 'lng' })
+    lat: U.optNum(p.lat, { min: -90, max: 90, name: 'lat' }), lng: U.optNum(p.lng, { min: -180, max: 180, name: 'lng' }),
+    hours: hours(p.hours)
   };
 }
 const CAT = /^(restaurants|hotels|guesthouses|parks|beauty|landmarks|shops)_(susa|xankendi)$/;

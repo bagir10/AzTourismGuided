@@ -175,7 +175,7 @@ const API = {
   // prev: redaktə olunan məkanın əvvəlki yeri { cat, id }, yeni məkanda null
   async adminSavePlace(cat, item, prev) {
     if (API.live) {
-      const body = Object.assign({ phones: [], instagram: '', tiktok: '', hidden: false }, item);
+      const body = Object.assign({ phones: [], instagram: '', tiktok: '', hidden: false, hours: null }, item);
       const url = p => '/admin/places/' + encodeURIComponent(p.id) + '?cat=' + encodeURIComponent(p.cat);
       if (prev && prev.cat === cat) await API.req('PUT', url(prev), body);
       else {
@@ -296,6 +296,7 @@ const API = {
       const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
       AZT.set(AZT.K.buddyPosts, DEMO.buddies.map(({ inDays, ...p }, i) => Object.assign({ status: 'open', demo: true, budgetAmount: null, phone: '', createdAt: Date.now() - i, dateFrom: day(inDays) }, p)));
     }
+    if (!API.live && typeof DEMO !== 'undefined') API._seedToday();
     if (API.live || AZT.get(AZT.K.seeded, false) || typeof DEMO === 'undefined') return;
     const ph = await AZT.hash('demo123');
     const biz = AZT.get(AZT.K.businesses, []);
@@ -583,6 +584,60 @@ const API = {
   async adminDeleteZone(id) {
     if (API.live) return API.req('DELETE', '/admin/zones/' + encodeURIComponent(id));
     AZT.set(AZT.K.zones, AZT.get(AZT.K.zones, []).filter(z => z.id !== id)); return {};
+  },
+
+  // =================================================================
+  // "BU GÜN": tədbirlər və yol xəbərləri (server qaydaları: backend/src/services/today.js)
+  // kind: 'events' | 'road-alerts'. Vaxtlar ISO formatındadır.
+  // event: { id, city, type, title{}, startsAt, venue, price, source, expiresAt, updatedAt }
+  // alert: { id, city, type, title{}, desc{}, source, expiresAt, updatedAt }
+  // =================================================================
+  async today() {
+    if (API.live) return API.req('GET', '/today');
+    const active = kind => API._todayList(kind).filter(x => Date.parse(x.expiresAt) > Date.now());
+    return { events: active('events'), alerts: active('road-alerts') };
+  },
+  async adminToday(kind) {
+    return API.live ? API.req('GET', '/admin/' + kind) : API._todayList(kind);
+  },
+  async adminSaveToday(kind, item) {
+    if (API.live) return API.req(item.id ? 'PUT' : 'POST', '/admin/' + kind + (item.id ? '/' + encodeURIComponent(item.id) : ''), item);
+    const all = API._todayList(kind), now = new Date().toISOString();
+    let x = item.id && all.find(a => a.id === item.id);
+    if (!x) { x = { id: (kind === 'events' ? 'ev' : 'ra') + Date.now().toString(36), createdAt: now }; all.push(x); }
+    Object.assign(x, item, { id: x.id, updatedAt: now, demo: false });
+    if (!AZT.set(API._todayKey(kind), all)) API.fail('STORAGE_FULL');
+    return x;
+  },
+  async adminDeleteToday(kind, id) {
+    if (API.live) return API.req('DELETE', '/admin/' + kind + '/' + encodeURIComponent(id));
+    AZT.set(API._todayKey(kind), API._todayList(kind).filter(x => x.id !== id)); return {};
+  },
+  async adminCleanToday(kind) {
+    if (API.live) return API.req('DELETE', '/admin/' + kind + '/expired');
+    const all = API._todayList(kind), left = all.filter(x => Date.parse(x.expiresAt) > Date.now());
+    AZT.set(API._todayKey(kind), left); return { deleted: all.length - left.length };
+  },
+  _todayKey: kind => (kind === 'events' ? AZT.K.events : AZT.K.roadAlerts),
+  _todayList(kind) {
+    const by = kind === 'events' ? (a, b) => a.startsAt.localeCompare(b.startsAt) : (a, b) => b.updatedAt.localeCompare(a.updatedAt);
+    return AZT.get(API._todayKey(kind), []).sort(by);
+  },
+  // Demo yazılar bir dəfə əlavə olunur; admin silməyibsə, vaxtı keçəndə tarixləri yenilənir
+  _seedToday() {
+    const now = Date.now(), H = 3600e3, iso = t => new Date(t).toISOString();
+    const dates = d => {
+      if (d.hours) return { expiresAt: iso(now + d.hours * H) };
+      const at = (hm, plus) => Date.parse(iso(now + 4 * H).slice(0, 10) + 'T' + hm + ':00+04:00') + plus;
+      const plus = at(d.to, 0) > now ? 0 : 24 * H; // bugünkü artıq bitibsə, sabaha
+      return { startsAt: iso(at(d.from, plus)), expiresAt: iso(at(d.to, plus)) };
+    };
+    [['events', DEMO.events], ['road-alerts', DEMO.roadAlerts]].forEach(([kind, demo]) => {
+      const fresh = d => { const { from, to, hours, ...item } = d; return Object.assign(item, dates(d), { demo: true, createdAt: iso(now), updatedAt: iso(now) }); };
+      const saved = AZT.get(API._todayKey(kind), null);
+      const list = saved ? saved.map(x => { const d = x.demo && Date.parse(x.expiresAt) <= now && demo.find(y => y.id === x.id); return d ? fresh(d) : x; }) : demo.map(fresh);
+      AZT.set(API._todayKey(kind), list);
+    });
   },
 
   // =================================================================

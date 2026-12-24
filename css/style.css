@@ -72,7 +72,7 @@ main { flex: 1; }
 .brand img { width: 38px; height: 42px; object-fit: contain; }
 .brand span { color: var(--brand); }
 .nav { display: flex; gap: 4px; margin: 0 auto; }
-.nav a { padding: 10px 14px; border-radius: 10px; color: var(--text-main); font-weight: 500; font-size: 14px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.nav a { padding: 10px 8px; border-radius: 10px; color: var(--text-main); font-weight: 500; font-size: 14px; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .nav a:hover { color: var(--brand); }
 .nav a.active { color: var(--brand); background: var(--brand-soft); font-weight: 600; }
 .hdr-tools { display: flex; align-items: center; gap: 8px; }
@@ -95,9 +95,9 @@ main { flex: 1; }
 .mnav a { padding: 13px 14px; border-radius: 12px; color: var(--text-main); text-decoration: none; font-weight: 500; display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .mnav a.active, .mnav a:hover { background: var(--brand-soft); color: var(--brand); }
 .mnav .brand { margin-bottom: 14px; }
-@media (max-width: 1440px) { .help-btn span { display: none; } .help-btn { padding: 0 13px; } .nav a { padding: 10px 10px; } }
-@media (max-width: 1220px) { .nav a { padding: 10px 7px; font-size: 13px; } .login-btn span { display: none; } .login-btn { padding: 0 13px; } .hdr-theme { display: none; } }
-@media (max-width: 1100px) { .nav { display: none; } .burger { display: inline-flex; } .hdr-tools { margin-left: auto; } }
+@media (max-width: 1560px) { .help-btn span { display: none; } .help-btn { padding: 0 13px; } }
+@media (max-width: 1430px) { .nav a { padding: 10px 7px; font-size: 13px; } .login-btn span { display: none; } .login-btn { padding: 0 13px; } .hdr-theme { display: none; } }
+@media (max-width: 1220px) { .nav { display: none; } .burger { display: inline-flex; } .hdr-tools { margin-left: auto; } }
 @media (max-width: 560px) { .hdr-in { gap: 8px; height: 64px; } .brand { font-size: 16px; gap: 6px; } .brand img { width: 28px; height: 32px; } .lang-dd, .hdr-theme, .hdr-fav, .help-btn { display: none; } .icon-btn, .login-btn, .avatar-btn { flex-shrink: 0; } .hdr-tools { gap: 6px; } }
 
 /* ---------- Hero ---------- */
@@ -810,3 +810,78 @@ a.tab { text-decoration: none; }
 
 #p_buddy .page-pad { padding-left: 24px; padding-right: 24px; }
 @media (max-width: 560px) { #p_buddy .page-pad { padding-left: 16px; padding-right: 16px; } #buddyTabs .tab { padding: 12px 10px; font-size: 13px; } }
+
+/* ---------- "Bu gün" ---------- */
+#p_today .page-pad { padding-left: 24px; padding-right: 24px; }
+.today-hero { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.today-toggle { display: inline-flex; background: rgba(255,255,255,.18); border-radius: 14px; padding: 5px; }
+.today-toggle a { padding: 11px 26px; border-radius: 10px; color: #fff; font-weight: 600; text-decoration: none; text-align: center; }
+.today-toggle a.on { background: #fff; color: #1f3a17; }
+.today-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.today-wide { grid-column: 1 / -1; }
+.today-grid .panel-card { min-width: 0; color: var(--text-main); }
+.today-h { font-size: 19px; color: var(--brand-deep); margin-bottom: 14px; }
+.today-h svg { color: var(--brand); width: 22px; }
+.today-verdict { display: flex; align-items: center; gap: 14px; border-radius: 16px; padding: 14px 18px; margin-bottom: 20px; background: var(--brand-soft); }
+.today-verdict > svg { font-size: 26px; flex-shrink: 0; color: var(--brand); }
+.today-verdict b { display: block; font-size: 17px; }
+.today-verdict small, .today-temp small { color: var(--text-sub); font-size: 13px; }
+.today-verdict.caution { background: #fff6e0; color: #5c3f00; }
+.today-verdict.caution > svg, .today-verdict.caution small { color: #8a5d00; }
+.today-verdict.bad { background: #fdecea; color: #7a1d16; }
+.today-verdict.bad > svg, .today-verdict.bad small { color: #a3271c; }
+body.dark-theme .today-verdict.caution { background: #3a2f12; color: #f3d58c; }
+body.dark-theme .today-verdict.bad { background: #3a1714; color: #f5c2bd; }
+body.dark-theme .today-verdict.caution > svg, body.dark-theme .today-verdict.caution small, body.dark-theme .today-verdict.bad > svg, body.dark-theme .today-verdict.bad small { color: inherit; }
+.today-now { display: flex; gap: 20px 48px; flex-wrap: wrap; align-items: center; }
+.today-temp { display: flex; align-items: center; gap: 14px; }
+.today-temp > svg { font-size: 42px; color: var(--gold); }
+.today-temp strong { font-size: 52px; line-height: 1; }
+.today-temp small { display: block; }
+.today-advice { list-style: none; display: grid; gap: 6px; flex: 1 1 280px; font-size: 14px; }
+.today-advice svg { width: 20px; margin-right: 6px; color: var(--brand); }
+.today-hours { display: flex; gap: 8px; overflow-x: auto; margin-top: 20px; padding-bottom: 6px; }
+.today-hours > div { flex: 1 0 68px; display: grid; gap: 6px; justify-items: center; background: var(--bg-alt); border-radius: 14px; padding: 10px 6px; }
+.today-hours svg { color: var(--brand); font-size: 18px; }
+.today-hours small { font-size: 12px; color: var(--text-sub); }
+.today-hours .rain svg { font-size: 10px; }
+.today-src { font-size: 12px; color: var(--text-sub); margin-top: 10px; overflow-wrap: anywhere; }
+.today-pick { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; }
+.today-pick img { width: 100%; height: 150px; object-fit: cover; border-radius: 14px; background: var(--chip); }
+.today-pick h3 { font-size: 17px; }
+.today-why { color: var(--brand-dark); font-weight: 600; font-size: 14px; margin: 4px 0; }
+body.dark-theme .today-why { color: var(--brand); }
+.today-short { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; }
+.today-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.today-item { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--border-color); }
+.today-h + .today-item { border-top: none; padding-top: 0; }
+.today-item > svg { width: 24px; font-size: 22px; flex-shrink: 0; margin-top: 3px; color: var(--brand); }
+.today-item.road > svg { color: #c98500; } .today-item.road.closed > svg { color: var(--coral); }
+.today-item > div { min-width: 0; }
+.today-item > div > small { font-weight: 600; color: var(--text-sub); margin-right: 4px; }
+.today-item h3 { font-size: 16px; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.today-item p { font-size: 14px; overflow-wrap: anywhere; }
+.today-item p.today-src { font-size: 12px; margin-top: 6px; }
+.today-item p svg { width: 16px; color: var(--text-sub); margin-right: 4px; }
+.today-soon { font-size: 14px; color: var(--text-sub); padding-top: 12px; }
+.today-list { list-style: none; display: grid; }
+.today-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.today-list li:last-child { border-bottom: none; }
+.today-list a, .today-links a { color: var(--text-main); text-decoration: none; font-size: 14px; font-weight: 500; }
+.today-list a:hover, .today-links a:hover { color: var(--brand); }
+.today-list a svg, .today-links a svg { width: 18px; color: var(--brand); margin-right: 4px; }
+.today-list .st-pill { flex-shrink: 0; }
+.today-closed { margin-top: 12px; }
+.today-unknown { margin-top: 14px; border-top: 1px solid var(--border-color); padding-top: 12px; }
+.today-unknown summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.today-unknown .muted { margin: 8px 0 12px; }
+.today-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.today-links a { background: var(--chip); border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+@media (max-width: 860px) { .today-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  #p_today .page-pad { padding: 20px 16px 50px; }
+  #p_today .page-hero { padding: 26px 0 22px; }
+  .today-grid { gap: 14px; } .today-grid .panel-card { padding: 18px; }
+  .today-toggle { width: 100%; } .today-toggle a { flex: 1; }
+  .today-pick { grid-template-columns: 110px minmax(0, 1fr); } .today-pick img { height: 120px; }
+}

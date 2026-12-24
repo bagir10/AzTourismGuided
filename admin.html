@@ -70,6 +70,13 @@
         <div class="bar"><select id="buddyFilter" onchange="renderBuddies()"><option value="">Hamısı</option><option value="open">Açıq</option><option value="closed">Bağlı / keçmiş</option></select></div>
         <div class="box"><table><thead><tr><th>Müəllif</th><th>Səfər</th><th>Mətn</th><th>Status</th><th></th></tr></thead><tbody id="buddyRows"></tbody></table></div>
       </section>
+      <section class="sec" id="s_today">
+        <div class="note">Saytın <b>"Bu gün"</b> səhifəsində görünən tədbirlər və yol xəbərləri. Mənbə mütləqdir və turistə göstərilir. Bitmə vaxtı keçən yazı saytdan özü düşür, burada isə silinənə qədər qalır. Bütün saatlar <b>Bakı vaxtı</b> ilədir.</div>
+        <div class="bar"><h3>Tədbirlər</h3><button class="btn" onclick="openToday('events')"><i class="fa-solid fa-plus"></i> Yeni tədbir</button><button class="btn ghost" onclick="cleanToday('events')"><i class="fa-solid fa-broom"></i> Vaxtı keçmişləri təmizlə</button></div>
+        <div class="box" style="margin-bottom:26px;overflow-x:auto"><table><thead><tr><th>Tədbir</th><th>Vaxt / məkan</th><th>Giriş</th><th>Mənbə</th><th>Status</th><th></th></tr></thead><tbody id="evRows"></tbody></table></div>
+        <div class="bar"><h3>Yol xəbərləri</h3><button class="btn" onclick="openToday('road-alerts')"><i class="fa-solid fa-plus"></i> Yeni yol xəbəri</button><button class="btn ghost" onclick="cleanToday('road-alerts')"><i class="fa-solid fa-broom"></i> Vaxtı keçmişləri təmizlə</button></div>
+        <div class="box" style="overflow-x:auto"><table><thead><tr><th>Xəbər</th><th>Açıqlama</th><th>Bitir</th><th>Mənbə</th><th>Status</th><th></th></tr></thead><tbody id="raRows"></tbody></table></div>
+      </section>
       <section class="sec" id="s_tickets">
         <div class="note">Sİ köməkçi həll edə bilmədikdə turist "Operatora yönləndir" ilə müraciət göndərir. Cavab yazın: turist onu kabinetində "Müraciətlərim" bölməsində görəcək (real sistemdə e-poçt/SMS də göndəriləcək).</div>
         <div id="ticketList"></div>
@@ -164,6 +171,10 @@
         <div><label>Instagram (@ olmadan)</label><input id="eInsta"></div>
         <div><label>TikTok (@ olmadan)</label><input id="eTiktok"></div>
       </div>
+      <div class="lang-h">İş saatı ("Bu gün" səhifəsi üçün)</div>
+      <p class="side-note">Format: 09:00-18:00. Boş gün bağlı sayılır. Hamısı boşdursa, saytda "iş saatı qeyd olunmayıb" yazılır. Gecədən keçən saat: 10:00-02:00, bütün gün: 00:00-24:00.</p>
+      <div class="hours-row" id="eHours"></div>
+      <button class="btn ghost sm" type="button" style="margin-top:8px" onclick="copyHours()">Bazar ertəsini bütün günlərə köçür</button>
       <label style="display:flex;gap:8px;align-items:center;margin-top:14px;"><input type="checkbox" id="eHidden" style="width:auto;"> Saytda gizlət</label>
       <div class="err" id="eErr"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
@@ -186,6 +197,19 @@
     <div class="err" id="zErr"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;"><button class="btn ghost" onclick="document.getElementById('zoneModal').classList.remove('on')">Ləğv et</button><button class="btn" onclick="saveZone()">Yadda saxla</button></div></div></div>
 
+  <!-- "BU GÜN": TƏDBİR / YOL XƏBƏRİ FORMASI -->
+  <div class="modal" id="todayModal"><div class="modal-box"><h2 id="tdTitle"></h2>
+    <div class="grid3"><div><label for="tdCity">Şəhər</label><select id="tdCity"><option value="susa">Şuşa</option><option value="xankendi">Xankəndi</option><option value="both">Hər ikisi</option></select></div>
+      <div><label for="tdType">Növü</label><select id="tdType"></select></div>
+      <div><label for="tdSource">Mənbə * (ad və ya link)</label><input id="tdSource" maxlength="300" placeholder="məs. Dövlət Yol Polisi"></div></div>
+    <div class="lang-h">Başlıq *</div><div class="grid3"><div><label for="tdTAZ">AZ</label><input id="tdTAZ" maxlength="200"></div><div><label for="tdTENG">ENG</label><input id="tdTENG" maxlength="200"></div><div><label for="tdTRU">RU</label><input id="tdTRU" maxlength="200"></div></div>
+    <div id="tdAlertOnly"><div class="lang-h">Açıqlama</div><div class="grid3"><div><label for="tdDAZ">AZ</label><textarea id="tdDAZ" maxlength="1000"></textarea></div><div><label for="tdDENG">ENG</label><textarea id="tdDENG" maxlength="1000"></textarea></div><div><label for="tdDRU">RU</label><textarea id="tdDRU" maxlength="1000"></textarea></div></div></div>
+    <div class="lang-h">Vaxt (Bakı)</div>
+    <div class="grid2"><div id="tdStartBox"><label for="tdStart">Başlayır *</label><input type="datetime-local" id="tdStart"></div><div><label for="tdEnd">Bitir * (sonra saytdan düşür)</label><input type="datetime-local" id="tdEnd"></div></div>
+    <div class="grid2" id="tdEventOnly"><div><label for="tdVenue">Məkan</label><input id="tdVenue" maxlength="200"></div><div><label for="tdPrice">Giriş qiyməti, AZN (0 = pulsuz, boş = göstərilməyib)</label><input type="number" id="tdPrice" min="0" step="0.01"></div></div>
+    <div class="err" id="tdErr"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;"><button class="btn ghost" onclick="document.getElementById('todayModal').classList.remove('on')">Ləğv et</button><button class="btn" id="tdSave" onclick="saveToday()">Yadda saxla</button></div></div></div>
+
   <script src="js/data.js"></script>
   <script src="js/data-susa.js"></script>
   <script src="js/store.js"></script>
@@ -198,7 +222,7 @@
       restaurants_xankendi: 'Restoranlar · Xankəndi', hotels_xankendi: 'Hotellər · Xankəndi', parks_xankendi: 'Parklar · Xankəndi', beauty_xankendi: 'Gözəllik · Xankəndi', landmarks_xankendi: 'Tarixi məkanlar · Xankəndi',
       restaurants_susa: 'Restoranlar · Şuşa', hotels_susa: 'Hotellər · Şuşa', parks_susa: 'Parklar · Şuşa', beauty_susa: 'Gözəllik · Şuşa', landmarks_susa: 'Tarixi məkanlar · Şuşa'
     };
-    const TABS = [['dash', 'Panel', 'fa-gauge'], ['bookings', 'Rezervlər', 'fa-calendar-check'], ['biz', 'Bizneslər', 'fa-briefcase'], ['tours', 'Tur paketlər', 'fa-suitcase-rolling'], ['requests', 'Fərdi sorğular', 'fa-paper-plane'], ['buddies', 'Yol yoldaşı', 'fa-user-group'], ['tickets', 'Müraciətlər', 'fa-life-ring'], ['zones', 'Təhlükəli zonalar', 'fa-triangle-exclamation'], ['places', 'Məkanlar', 'fa-location-dot'], ['users', 'İstifadəçilər', 'fa-users'], ['reviews', 'Rəylər', 'fa-star'], ['support', 'Dəstək söhbətləri', 'fa-headset'], ['settings', 'Parametrlər', 'fa-gear']];
+    const TABS = [['dash', 'Panel', 'fa-gauge'], ['bookings', 'Rezervlər', 'fa-calendar-check'], ['biz', 'Bizneslər', 'fa-briefcase'], ['tours', 'Tur paketlər', 'fa-suitcase-rolling'], ['requests', 'Fərdi sorğular', 'fa-paper-plane'], ['buddies', 'Yol yoldaşı', 'fa-user-group'], ['today', 'Bu gün', 'fa-calendar-day'], ['tickets', 'Müraciətlər', 'fa-life-ring'], ['zones', 'Təhlükəli zonalar', 'fa-triangle-exclamation'], ['places', 'Məkanlar', 'fa-location-dot'], ['users', 'İstifadəçilər', 'fa-users'], ['reviews', 'Rəylər', 'fa-star'], ['support', 'Dəstək söhbətləri', 'fa-headset'], ['settings', 'Parametrlər', 'fa-gear']];
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const dt = t => t ? new Date(t).toLocaleString('az-AZ', { dateStyle: 'short', timeStyle: 'short' }) : '—';
     const nameOf = (cat, id) => { const it = (categoryData[cat] || []).find(x => x.id === id); return it ? it.name.AZ : id; };
@@ -247,7 +271,7 @@
       location.hash = k;
       document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === k));
       document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === 's_' + k));
-      Promise.resolve(({ biz: renderBiz, tours: renderTours, requests: renderRequests, buddies: renderBuddies, tickets: renderTickets, zones: renderZones, bookings: renderBookings, dash: renderDash, places: renderPlaces, users: renderUsers, reviews: renderReviews, support: renderSupport, settings: renderSettings })[k]())
+      Promise.resolve(({ biz: renderBiz, tours: renderTours, requests: renderRequests, buddies: renderBuddies, today: renderTodayAdmin, tickets: renderTickets, zones: renderZones, bookings: renderBookings, dash: renderDash, places: renderPlaces, users: renderUsers, reviews: renderReviews, support: renderSupport, settings: renderSettings })[k]())
         .catch(e => { if (e.status === 401) return adminLogout(); alert('Xəta: ' + e.message); });
     }
 
@@ -315,6 +339,79 @@
       if (!confirm('Elan və ona gələn müraciətlər silinsin?')) return;
       try { await API.adminDeleteBuddy(id); } catch (e) { alert('Xəta: ' + e.message); }
       renderBuddies();
+    }
+
+    // ---- "Bu gün": tədbirlər və yol xəbərləri ----
+    const TD = {
+      events: { name: 'tədbir', rows: 'evRows', types: { concert: 'Konsert', exhibition: 'Sərgi', festival: 'Festival', other: 'Digər' } },
+      'road-alerts': { name: 'yol xəbəri', rows: 'raRows', types: { repair: 'Təmir', closed: 'Bağlı yol', fog: 'Duman', ice: 'Buzlanma' } }
+    };
+    let tdCache = {}, tdKind = 'events', tdEdit = null;
+    // Forma və cədvəl brauzerin saat qurşağından asılı deyil: həmişə Bakı vaxtı (UTC+4)
+    const toBaku = iso => (iso ? new Date(Date.parse(iso) + 4 * 3600e3).toISOString().slice(0, 16) : '');
+    const fromBaku = v => (v ? new Date(v.slice(0, 16) + ':00+04:00').toISOString() : '');
+    const bakuText = iso => { const [d, t] = toBaku(iso).split('T'); return d.split('-').reverse().join('.') + ' ' + t; };
+    async function renderTodayAdmin() {
+      const CITY = { susa: 'Şuşa', xankendi: 'Xankəndi', both: 'Şuşa + Xankəndi' };
+      for (const kind of Object.keys(TD)) {
+        const list = tdCache[kind] = await API.adminToday(kind);
+        document.getElementById(TD[kind].rows).innerHTML = list.length ? list.map(x => {
+          const past = Date.parse(x.expiresAt) <= Date.now();
+          const cells = kind === 'events'
+            ? `<td>${bakuText(x.startsAt)}<br>→ ${bakuText(x.expiresAt)}<br><small>${esc(x.venue)}</small></td><td>${x.price == null ? '—' : Number(x.price) === 0 ? 'Pulsuz' : esc(x.price) + ' AZN'}</td>`
+            : `<td style="max-width:320px;overflow-wrap:anywhere">${esc((x.desc || {}).AZ || '')}</td><td>${bakuText(x.expiresAt)}</td>`;
+          return `<tr><td><b>${esc(x.title.AZ)}</b>${x.demo ? ' <span class="pill warn">DEMO</span>' : ''}<br><small style="color:var(--sub)">${esc(TD[kind].types[x.type] || x.type)} · ${CITY[x.city]}</small></td>${cells}
+            <td style="max-width:220px;overflow-wrap:anywhere">${esc(x.source)}<br><small style="color:var(--sub)">Yenilənib: ${bakuText(x.updatedAt)}</small></td>
+            <td>${past ? '<span class="pill off">Vaxtı keçib</span>' : '<span class="pill">Aktiv</span>'}</td>
+            <td><div class="acts"><button class="btn ghost sm" onclick="openToday('${kind}','${esc(x.id)}')">Redaktə</button><button class="btn red sm" onclick="delToday('${kind}','${esc(x.id)}')">Sil</button></div></td></tr>`;
+        }).join('') : `<tr><td colspan="6" class="empty">Hələ ${TD[kind].name} əlavə edilməyib.</td></tr>`;
+      }
+    }
+    function openToday(kind, id) {
+      const x = id ? tdCache[kind].find(a => a.id === id) : null, isEvent = kind === 'events';
+      tdKind = kind; tdEdit = x;
+      const set = (k, v) => { document.getElementById(k).value = v == null ? '' : v; };
+      document.getElementById('tdTitle').innerText = (x ? 'Redaktə: ' : 'Yeni ') + (x ? x.title.AZ : TD[kind].name);
+      document.getElementById('tdType').innerHTML = Object.entries(TD[kind].types).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+      document.getElementById('tdAlertOnly').style.display = isEvent ? 'none' : '';
+      document.getElementById('tdEventOnly').style.display = document.getElementById('tdStartBox').style.display = isEvent ? '' : 'none';
+      set('tdCity', x ? x.city : 'susa'); set('tdType', x ? x.type : Object.keys(TD[kind].types)[0]); set('tdSource', x && x.source);
+      ['AZ', 'ENG', 'RU'].forEach(l => { set('tdT' + l, x && x.title[l]); set('tdD' + l, x && x.desc && x.desc[l]); });
+      set('tdStart', x && toBaku(x.startsAt)); set('tdEnd', x && toBaku(x.expiresAt)); set('tdVenue', x && x.venue); set('tdPrice', x && x.price);
+      document.getElementById('tdErr').innerText = '';
+      document.getElementById('todayModal').classList.add('on');
+    }
+    async function saveToday() {
+      const err = m => { document.getElementById('tdErr').innerText = m; }, isEvent = tdKind === 'events';
+      const tri = p => ({ AZ: V(p + 'AZ'), ENG: V(p + 'ENG'), RU: V(p + 'RU') }); // boş ENG/RU saytda AZ mətni ilə əvəz olunur
+      if (!V('tdTAZ')) return err('AZ başlığı mütləqdir.');
+      if (!V('tdSource')) return err('Mənbə mütləqdir.');
+      if (isEvent && !V('tdStart')) return err('Başlama vaxtını seçin.');
+      if (!V('tdEnd')) return err('Bitmə vaxtını seçin.');
+      if (isEvent && V('tdEnd') <= V('tdStart')) return err('Bitmə vaxtı başlamadan sonra olmalıdır.');
+      if (fromBaku(V('tdEnd')) <= new Date().toISOString()) return err('Bitmə vaxtı artıq keçib: yazı saytda görünməz.');
+      const price = document.getElementById('tdPrice');
+      if (isEvent && !price.checkValidity()) return err('Qiymət düzgün deyil.');
+      const item = { city: V('tdCity'), type: V('tdType'), title: tri('tdT'), source: V('tdSource'), expiresAt: fromBaku(V('tdEnd')) };
+      if (isEvent) Object.assign(item, { startsAt: fromBaku(V('tdStart')), venue: V('tdVenue'), price: price.value === '' ? null : Number(price.value) });
+      else item.desc = tri('tdD');
+      if (tdEdit) item.id = tdEdit.id;
+      const btn = document.getElementById('tdSave'); btn.disabled = true; // ikiqat klik iki yazı yaratmasın
+      try { await API.adminSaveToday(tdKind, item); } catch (e) { return err('Xəta: ' + e.message); } finally { btn.disabled = false; }
+      document.getElementById('todayModal').classList.remove('on');
+      await renderTodayAdmin();
+    }
+    async function delToday(kind, id) {
+      if (!confirm('Bu ' + TD[kind].name + ' silinsin?')) return;
+      try { await API.adminDeleteToday(kind, id); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderTodayAdmin();
+    }
+    async function cleanToday(kind) {
+      const n = tdCache[kind].filter(x => Date.parse(x.expiresAt) <= Date.now()).length;
+      if (!n) return alert('Vaxtı keçmiş yazı yoxdur.');
+      if (!confirm('Vaxtı keçmiş ' + n + ' yazı silinsin?')) return;
+      try { await API.adminCleanToday(kind); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderTodayAdmin();
     }
 
     // ---- Müraciətlər ----
@@ -442,6 +539,17 @@
       localStorage.removeItem(AZT.K.overrides); location.reload();
     }
 
+    // ---- İş saatı (B.e. → Bazar) ----
+    const WEEK = ['B.e.', 'Ç.a.', 'Ç.', 'C.a.', 'C.', 'Ş.', 'B.'];
+    document.getElementById('eHours').innerHTML = WEEK.map((w, i) => `<div><label for="eH${i}">${w}</label><input id="eH${i}" maxlength="13" placeholder="bağlı"></div>`).join('');
+    function copyHours() { for (let i = 1; i < 7; i++) document.getElementById('eH' + i).value = document.getElementById('eH0').value; }
+    // null: hamısı boşdur; false: format səhvdir
+    function readHours() {
+      const week = WEEK.map((w, i) => V('eH' + i).replace(/\s/g, '').replace(/[–—]/g, '-'));
+      const ok = x => { const m = /^((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.exec(x); return !x || (m && m[1] !== m[2]); };
+      return !week.every(ok) ? false : week.some(Boolean) ? week : null;
+    }
+
     // ---- Forma ----
     const V = id => document.getElementById(id).value.trim();
     const lines = id => V(id).split('\n').map(s => s.trim()).filter(Boolean);
@@ -475,6 +583,7 @@
       ['AZ', 'ENG', 'RU'].forEach(l => { set('eName' + l, it && it.name[l]); set('eShort' + l, it && it.short && it.short[l]); set('eDesc' + l, it && it.desc && it.desc[l]); });
       set('eImg', it && it.img); set('eGallery', it && (it.gallery || []).filter(g => !String(g).startsWith('data:')).join('\n'));
       set('ePhones', it && (it.phones || []).join('\n')); set('eInsta', it && it.instagram); set('eTiktok', it && it.tiktok);
+      WEEK.forEach((w, i) => set('eH' + i, it && it.hours && it.hours[i]));
       document.getElementById('eHidden').checked = !!(it && it.hidden);
       document.getElementById('eFile').value = '';
       document.getElementById('eErr').innerText = '';
@@ -497,6 +606,9 @@
       const ph = lines('ePhones'); if (ph.length) it.phones = ph;
       if (V('eInsta')) it.instagram = V('eInsta').replace(/^@/, '');
       if (V('eTiktok')) it.tiktok = V('eTiktok').replace(/^@/, '');
+      const hours = readHours();
+      if (hours === false) return err('İş saatı düzgün deyil. Nümunə: 09:00-18:00');
+      if (hours) it.hours = hours;
       if (document.getElementById('eHidden').checked) it.hidden = true;
       try { await API.adminSavePlace(cat, it, editing); } catch (e) { return err('Xəta: ' + e.message); }
       closeEdit();

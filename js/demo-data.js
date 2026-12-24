@@ -85,5 +85,22 @@ const DEMO = {
       note: 'Foto çəkməyi sevənlər üçün: Şuşa və Xankəndi, yol xərcini bölüşürük.' }
   ],
 
+  // "Bu gün" bölməsi (uydurma nümunələr). Vaxtı keçəndə API.init tarixləri yeniləyir ki, demo boş qalmasın.
+  // from/to: Bakı vaxtı ilə saat; hours: indidən neçə saat etibarlıdır
+  events: [
+    { id: 'ev-demo-1', city: 'susa', type: 'exhibition', from: '10:00', to: '20:00', price: 0, venue: 'Şuşa', source: 'Demo nümunə',
+      title: { AZ: 'Rəsm sərgisi (demo)', ENG: 'Painting exhibition (demo)', RU: 'Выставка живописи (демо)' } },
+    { id: 'ev-demo-2', city: 'xankendi', type: 'concert', from: '19:00', to: '21:00', price: 10, venue: 'Xankəndi', source: 'Demo nümunə',
+      title: { AZ: 'Muğam axşamı (demo)', ENG: 'Mugham evening (demo)', RU: 'Вечер мугама (демо)' } }
+  ],
+  roadAlerts: [
+    { id: 'ra-demo-1', city: 'susa', type: 'fog', hours: 24, source: 'Demo nümunə',
+      title: { AZ: 'Dağ yolunda duman (demo)', ENG: 'Fog on the mountain road (demo)', RU: 'Туман на горной дороге (демо)' },
+      desc: { AZ: 'Bu, real xəbər deyil: yol xəbərinin necə göründüyünü göstərən nümunədir.', ENG: 'Not a real alert: an example of how road news looks.', RU: 'Это не реальное сообщение, а пример того, как выглядят новости о дорогах.' } },
+    { id: 'ra-demo-2', city: 'xankendi', type: 'repair', hours: 24, source: 'Demo nümunə',
+      title: { AZ: 'Yolda təmir işləri (demo)', ENG: 'Road works (demo)', RU: 'Ремонт дороги (демо)' },
+      desc: { AZ: 'Bu, real xəbər deyil: yol xəbərinin necə göründüyünü göstərən nümunədir.', ENG: 'Not a real alert: an example of how road news looks.', RU: 'Это не реальное сообщение, а пример того, как выглядят новости о дорогах.' } }
+  ],
+
   zones: []
 };

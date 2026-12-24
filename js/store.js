@@ -21,6 +21,8 @@ const AZT = {
     tickets: 'azt_tickets',           // operatora müraciətlər
     buddyPosts: 'azt_buddy_posts',    // yol yoldaşı elanları
     buddyReqs: 'azt_buddy_requests',  // elanlara qoşulma müraciətləri
+    events: 'azt_daily_events',       // "Bu gün": tədbirlər
+    roadAlerts: 'azt_road_alerts',    // "Bu gün": yol xəbərləri
     zones: 'azt_zones',               // təhlükəli / qadağan zonalar
     seeded: 'azt_demo_seeded'         // demo data yazılıbmı
   },

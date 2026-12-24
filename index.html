@@ -22,6 +22,7 @@
       <a class="brand" href="#/"><img src="images/logo.png" alt="">AzTurizm <span>Guide</span></a>
       <nav class="nav" id="mainNav">
         <a href="#/" data-nav="home" data-i18n="nav_home">Ana Səhifə</a>
+        <a href="#/today" data-nav="today" data-i18n="nav_today">Bu gün</a>
         <a href="#/explore" data-nav="explore" data-i18n="nav_explore">Kəşf Et</a>
         <a href="#/tours" data-nav="tours" data-i18n="nav_tours">Tur paketlər</a>
         <a href="#/custom" data-nav="custom" data-i18n="nav_custom">Fərdi səyahət</a>
@@ -52,6 +53,7 @@
   <aside class="mnav" id="mnav">
     <a class="brand" href="#/" onclick="closeMobileNav()"><img src="images/logo.png" alt="">AzTurizm <span>Guide</span></a>
     <a href="#/" data-nav="home" onclick="closeMobileNav()"><i class="fa-solid fa-house"></i> <span data-i18n="nav_home">Ana Səhifə</span></a>
+    <a href="#/today" data-nav="today" onclick="closeMobileNav()"><i class="fa-solid fa-calendar-day"></i> <span data-i18n="nav_today">Bu gün</span></a>
     <a href="#/explore" data-nav="explore" onclick="closeMobileNav()"><i class="fa-solid fa-compass"></i> <span data-i18n="nav_explore">Kəşf Et</span></a>
     <a href="#/tours" data-nav="tours" onclick="closeMobileNav()"><i class="fa-solid fa-suitcase-rolling"></i> <span data-i18n="nav_tours">Tur paketlər</span></a>
     <a href="#/custom" data-nav="custom" onclick="closeMobileNav()"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="nav_custom">Fərdi səyahət</span></a>
@@ -179,6 +181,21 @@
       </section>
     </div>
 
+    <!-- ================= BU GÜN ================= -->
+    <div id="p_today" class="page">
+      <div class="page-hero"><div class="wrap today-hero">
+        <div><h1 id="todayTitle">Bu gün Şuşada</h1><p id="todayDate"></p></div>
+        <nav class="today-toggle" id="todayToggle"></nav>
+      </div></div>
+      <div class="wrap page-pad today-grid">
+        <section class="panel-card today-wide" id="todayWeather" aria-live="polite"></section>
+        <section class="panel-card" id="todayPick"></section>
+        <section class="panel-card" id="todayRoads"></section>
+        <section class="panel-card" id="todayEvents"></section>
+        <section class="panel-card" id="todayOpen"></section>
+      </div>
+    </div>
+
     <!-- ================= KƏŞF ET ================= -->
     <div id="p_explore" class="page">
       <div class="page-hero"><div class="wrap"><h1 data-i18n="nav_explore">Kəşf Et</h1><p data-i18n="hero_desc"></p></div></div>
@@ -302,7 +319,7 @@
           <p data-i18n="footer_desc">Şuşa və Xankəndi üzrə turizm bələdçisi.</p>
         </div>
         <div><h5 data-i18n="footer_explore">Kəşf et</h5><div class="footer-links">
-          <a href="#/explore" data-i18n="nav_explore">Kəşf Et</a><a href="#/tours" data-i18n="nav_tours">Tur paketlər</a><a href="#/custom" data-i18n="nav_custom">Fərdi səyahət</a><a href="#/buddy" data-i18n="nav_buddy">Yol yoldaşı</a><a href="#/map" data-i18n="nav_map">Xəritə</a></div></div>
+          <a href="#/today" data-i18n="nav_today">Bu gün</a><a href="#/explore" data-i18n="nav_explore">Kəşf Et</a><a href="#/tours" data-i18n="nav_tours">Tur paketlər</a><a href="#/custom" data-i18n="nav_custom">Fərdi səyahət</a><a href="#/buddy" data-i18n="nav_buddy">Yol yoldaşı</a><a href="#/map" data-i18n="nav_map">Xəritə</a></div></div>
         <div><h5 data-i18n="footer_help">Kömək</h5><div class="footer-links">
           <a onclick="openSupport()" data-i18n="help_center">Kömək və dəstək</a><a href="#/safety" data-i18n="nav_safety">Təhlükəsizlik</a><a onclick="openSupport('terms')" data-i18n="auth_terms_link">Şərtlər</a></div></div>
         <div><h5 data-i18n="footer_biz">Biznes üçün</h5><div class="footer-links">
@@ -428,5 +445,6 @@
   <script src="js/features.js"></script>
   <script src="js/map.js"></script>
   <script src="js/buddy.js"></script>
+  <script src="js/today.js"></script>
 </body>
 </html>

@@ -79,8 +79,9 @@ module.exports = async function fakeSupabase() {
   const { PGlite } = await import('@electric-sql/pglite');
   const pg = new PGlite();
   await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-  // Miqrasiya iki dəfə işlədilir: təkrar işlətmək təhlükəsiz olmalıdır
-  for (const f of ['supabase_schema.sql', 'supabase_migration_travel_buddy.sql', 'supabase_migration_travel_buddy.sql']) await pg.exec(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
+  // Miqrasiyalar iki dəfə işlədilir: təkrar işlətmək təhlükəsiz olmalıdır
+  const migrations = ['supabase_migration_travel_buddy.sql', 'supabase_migration_today.sql'];
+  for (const f of ['supabase_schema.sql', ...migrations, ...migrations]) await pg.exec(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
   // Supabase Auth təqlidi: users[token] = Auth istifadəçisi
   const users = {}, deleted = [];
   const byId = id => Object.values(users).filter(u => u.id === id);

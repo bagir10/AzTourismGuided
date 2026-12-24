@@ -8,7 +8,7 @@ Node.js (Express) + Supabase (PostgreSQL, `@supabase/supabase-js`). **Node 22+**
 cd backend
 npm install
 cp .env.example .env     # PowerShell: copy .env.example .env
-# Supabase SQL Editor-da supabase_schema.sql və supabase_migration_travel_buddy.sql işlədin, .env-ə SUPABASE_URL və SUPABASE_SECRET_KEY yazın
+# Supabase SQL Editor-da supabase_schema.sql, supabase_migration_travel_buddy.sql və supabase_migration_today.sql işlədin, .env-ə SUPABASE_URL və SUPABASE_SECRET_KEY yazın
 npm run seed             # ilkin data + admin hesabı (parol konsola yazılır)
 npm start
 ```
@@ -62,6 +62,8 @@ Webhook: `POST /v1/payments/webhook`, başlıq `X-Signature` = gövdənin HMAC-S
 | `GET/POST /buddies`, `GET /buddies/mine`, `PATCH/DELETE /buddies/:id` | yol yoldaşı elanları (siyahı açıqdır, əlaqə məlumatı göndərilmir) |
 | `POST /buddies/:id/requests`, `POST /buddies/requests/:id/accept\|decline`, `DELETE /buddies/requests/:id` | qoşulma müraciətləri; əlaqə yalnız qəbuldan sonra açılır |
 | `GET /admin/buddies`, `DELETE /admin/buddies/:id` | elanların moderasiyası |
+| `GET /today` | vaxtı keçməmiş tədbirlər və yol xəbərləri: `{events, alerts}` |
+| `GET/POST /admin/events`, `PUT/DELETE /admin/events/:id`, `DELETE /admin/events/expired` | tədbirlər; yol xəbərləri üçün eyni yollar `/admin/road-alerts` ilə |
 | `GET /reviews/summary`, `GET /admin/reviews` | reytinqlər, admin rəy siyahısı |
 | `GET /admin/users`, `DELETE /admin/users/:id`, `POST /admin/users/:id/block`, `/admin/places`, `/admin/sos`, `/admin/subscriptions` | admin |
 
@@ -82,6 +84,7 @@ Server Supabase ilə gizli açar vasitəsilə işləyir (RLS-dən keçir). Açar
 
 Supabase → SQL Editor: əvvəl `supabase_schema.sql`, sonra `supabase_seed.sql`, sonra seed faylının sonundakı admin əmri.
 Yol yoldaşı bölməsi üçün `supabase_migration_travel_buddy.sql` işlədin (sxemdən sonra; mövcud bazaya da təhlükəsiz əlavə olunur).
+"Bu gün" bölməsi üçün eyni qayda ilə `supabase_migration_today.sql` işlədin (`daily_events`, `road_alerts`).
 
 - RLS bütün cədvəllərdə açıqdır. `anon` açarı yalnız görünən məkanları, zonaları, aktiv turları, rəyləri (user_id-siz) və təhlükəsizlik mətnini oxuya bilər.
 - `service_role` açarı və baza parolu yalnız serverdə saxlanılmalıdır.
