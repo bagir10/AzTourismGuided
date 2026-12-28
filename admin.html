@@ -84,7 +84,7 @@
           <table><thead><tr><th>Story</th><th>Dairə</th><th>Link</th><th>Status</th><th></th></tr></thead><tbody id="storyRows"></tbody></table></div>
       </section>
       <section class="sec" id="s_news">
-        <div class="note">"Bu gün Şuşada / Xankəndidə" səhifəsi üçün tədbirlər (konsert, sərgi, festival) və yol xəbərləri (təmir, bağlı yol, duman, buzlanma). Hər xəbərdə mənbə və yenilənmə vaxtı görünür, bitmə vaxtı keçəndə xəbər özü silinir. Hava avtomatik gəlir.</div>
+        <div class="note">"Bu gün Şuşada / Xankəndidə" səhifəsi üçün tədbirlər (konsert, sərgi, festival). Hər tədbirdə mənbə və yenilənmə vaxtı görünür, bitmə vaxtı keçəndə özü silinir. Hava avtomatik gəlir.</div>
         <div class="bar"><button class="btn" onclick="openNews()"><i class="fa-solid fa-plus"></i> Yeni xəbər</button></div>
         <div class="box"><table><thead><tr><th>Xəbər</th><th>Növ / şəhər</th><th>Vaxt</th><th>Bitir</th><th></th></tr></thead><tbody id="newsRows"></tbody></table></div>
       </section>
@@ -228,7 +228,7 @@
     <div class="err" id="sErr"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;"><button class="btn ghost" onclick="document.getElementById('storyModal').classList.remove('on')">Ləğv et</button><button class="btn" onclick="saveStory()">Yadda saxla</button></div></div></div>
   <div class="modal" id="newsModal"><div class="modal-box"><h2 id="nTitle">Xəbər</h2>
-    <div class="grid3"><div><label>Növ</label><select id="nKind"><option value="event">Tədbir</option><option value="road">Yol xəbəri</option></select></div>
+    <div class="grid3"><div><label>Növ</label><select id="nKind"><option value="event">Tədbir</option></select></div>
       <div><label>Şəhər</label><select id="nCity"><option value="susa">Şuşa</option><option value="xankendi">Xankəndi</option><option value="both">Hər ikisi</option></select></div>
       <div><label>Mənbə *</label><input id="nSource" placeholder="məs. Mədəniyyət Nazirliyi, yol polisi"></div></div>
     <div class="lang-h">Başlıq *</div><div class="grid3"><div><label>AZ</label><input id="nTAZ"></div><div><label>ENG</label><input id="nTENG"></div><div><label>RU</label><input id="nTRU"></div></div>

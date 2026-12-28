@@ -64,26 +64,17 @@ async function renderToday(city) {
   document.getElementById('todayDate').innerText = fmtToday();
   document.getElementById('todaySwitch').innerHTML = `<a class="btn btn-light btn-sm" href="#/today/${other}"><i class="fa-solid fa-arrow-right-arrow-left"></i> ${esc(other === 'susa' ? d.today_susa : d.today_xankendi)}</a>`;
   box.innerHTML = `<div class="today-grid"><div class="panel-card wx-card" id="wxCard"><p class="muted">…</p></div><div class="panel-card" id="tipCard"><p class="muted">…</p></div></div>
-    <div class="today-grid" style="margin-top:22px"><div><h2 class="section-title">${esc(d.today_events)}</h2><div id="evList"></div></div><div><h2 class="section-title">${esc(d.today_roads)}</h2><div id="roadList"></div></div></div>
-    <h2 class="section-title" style="margin-top:34px">${esc(d.today_open)}</h2><div id="openList"></div>`;
+    <h2 class="section-title" style="margin-top:34px">${esc(d.today_events)}</h2><div id="evList"></div>`;
 
-  // Tədbirlər və yol xəbərləri (admin paneldən)
+  // Tədbirlər (admin paneldən)
   let news = [];
   try { news = await API.publicNews(todayCity); } catch (e) {}
   const upd = n => `<small class="news-meta">${n.source ? esc(d.news_source) + ': ' + esc(n.source) + ' · ' : ''}${esc(d.news_updated)}: ${esc(new Date(n.updatedAt || n.createdAt).toLocaleString(loc, { dateStyle: 'short', timeStyle: 'short' }))}</small>`;
-  const evs = news.filter(n => n.kind === 'event'), roads = news.filter(n => n.kind === 'road');
+  const evs = news.filter(n => n.kind === 'event');
   document.getElementById('evList').innerHTML = evs.length ? evs.map(n => `<div class="news-item"><div class="news-ic"><i class="fa-solid fa-music"></i></div><div><b>${esc(L(n.title))}</b>
       <p>${n.startAt ? '<i class="fa-regular fa-clock"></i> ' + esc(new Date(n.startAt).toLocaleString(loc, { weekday: 'short', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })) + ' · ' : ''}${n.place ? '<i class="fa-solid fa-location-dot"></i> ' + esc(n.place) + ' · ' : ''}${esc(n.price ? n.price : d.ev_free)}</p>${upd(n)}</div></div>`).join('')
     : `<div class="empty-box small">${esc(d.today_no_events)}</div>`;
-  document.getElementById('roadList').innerHTML = roads.length ? roads.map(n => `<div class="news-item road"><div class="news-ic"><i class="fa-solid fa-road-barrier"></i></div><div><b>${esc(L(n.title))}</b>${n.desc ? `<p>${esc(L(n.desc))}</p>` : ''}${upd(n)}</div></div>`).join('')
-    : `<div class="empty-box small"><i class="fa-solid fa-circle-check" style="color:var(--brand)"></i> ${esc(d.today_no_roads)}</div>`;
 
-  // Hazırda açıq məkanlar (iş saatı daxil edilmiş məkanlar)
-  const withHours = [];
-  CAT_TYPES.forEach(c => (categoryData[c.k + '_' + todayCity] || []).forEach(it => { const s = openState(it.hours); if (s) withHours.push({ c: c.k + '_' + todayCity, it, s }); }));
-  const openNow = withHours.filter(x => x.s.open);
-  document.getElementById('openList').innerHTML = openNow.length ? `<div class="card-grid">${openNow.slice(0, 12).map(x => cardHTML(x.c, x.it).replace('<div class="ic-foot">', `<div class="open-tag"><i class="fa-solid fa-door-open"></i> ${esc(fmt(d.open_until, { t: x.s.until }))}</div><div class="ic-foot">`)).join('')}</div>`
-    : `<div class="empty-box">${esc(withHours.length ? d.today_all_closed : d.today_no_hours)}</div>`;
   updateRouteUI(); updateFavUI();
 
   // Hava

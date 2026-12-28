@@ -209,7 +209,7 @@
       if (!biz.cover) todo.push(['page', 'Örtük şəkli əlavə edin']);
       if (biz.type === 'transport' && (!biz.vehicle || !biz.route || !biz.route.AZ)) todo.push(['page', 'Maşının modelini, yer sayını və marşrutu yazın']);
       if (!isTourType(biz.type) && !['host', 'student', 'transport'].includes(biz.type) && !(biz.services || []).length) todo.push(['services', 'Xidmət və qiymətləri əlavə edin']);
-      if (['hotel', 'guesthouse', 'restaurant'].includes(biz.type) && !biz.hours) todo.push(['page', 'İş saatlarını yazın (Bu gün səhifəsində "açıq" kimi görünmək üçün)']);
+      if (['hotel', 'guesthouse', 'restaurant'].includes(biz.type) && !biz.hours) todo.push(['page', 'İş saatlarını yazın (məkan səhifənizdə "açıqdır" kimi görünmək üçün)']);
       if (biz.type === 'host' && !tours.length) todo.push(['tours', 'İlk mini-təcrübənizi yaradın']);
       if (isTourType(biz.type) && !tours.length) todo.push(['tours', 'İlk tur paketinizi yaradın']);
       if (open.length) todo.push(['requests', open.length + ' sorğuya təklif göndərin']);
@@ -237,7 +237,7 @@
         <div class="grid3"><div><label>Şəhər</label><select id="pCity"><option value="susa" ${b.city === 'susa' ? 'selected' : ''}>Şuşa</option><option value="xankendi" ${b.city === 'xankendi' ? 'selected' : ''}>Xankəndi</option></select></div>
           <div><label>Telefon</label><input id="pPhone" value="${esc(b.phone)}"></div><div><label>Əlaqədar şəxs</label><input id="pContact" value="${esc(b.contactName || '')}"></div>
           <div><label>Instagram (@ olmadan)</label><input id="pInsta" value="${esc(b.instagram || '')}"></div><div><label>Vebsayt</label><input id="pWeb" value="${esc(b.website || '')}" placeholder="https://"></div><div><label>Ünvan</label><input id="pAddr" value="${esc(b.address || '')}"></div></div>
-        ${['hotel', 'guesthouse', 'restaurant'].includes(b.type) ? `<div class="grid2"><div><label>İş saatları (hər gün)</label><input id="pHours" value="${esc(b.hours || '')}" placeholder="09:00-22:00"></div><div><p class="side-note" style="margin-top:34px">"Bu gün Şuşada" səhifəsində "Hazırda açıq" siyahısı üçün. 24 saat: 00:00-24:00</p></div></div>` : ''}
+        ${['hotel', 'guesthouse', 'restaurant'].includes(b.type) ? `<div class="grid2"><div><label>İş saatları (hər gün)</label><input id="pHours" value="${esc(b.hours || '')}" placeholder="09:00-22:00"></div><div><p class="side-note" style="margin-top:34px">Məkan səhifənizdə "indi açıqdır / bağlıdır" kimi görünür. 24 saat: 00:00-24:00</p></div></div>` : ''}
         ${b.type === 'student' ? `<div class="grid3"><div><label>Universitet</label><input id="pUni" value="${esc(b.university || '')}"></div><div><label>Fakültə</label><input id="pFac" value="${esc(b.faculty || '')}"></div><div><label>Kurs</label><input id="pCourse" value="${esc(b.course || '')}"></div></div>
           <label>Dillər</label><div style="display:flex;gap:14px;margin-top:6px">${['AZ', 'ENG', 'RU'].map(l => `<label style="display:flex;gap:6px;margin:0;font-weight:500;color:var(--text)"><input type="checkbox" class="pLang" value="${l}" style="width:auto" ${(b.languages || []).includes(l) ? 'checked' : ''}> ${l === 'ENG' ? 'EN' : l}</label>`).join('')}</div>
           <p class="side-note">Kep tələbə modeli: loqolu köynək və kepka geyinirsiniz, turun sonunda turist könüllü bəxşiş verir. Tələbələr peşəkar bələdçi deyil.</p>` : ''}

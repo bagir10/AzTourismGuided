@@ -128,7 +128,6 @@ const DEMO = {
   ],
 
   news: [
-    { id: 'n-demo-1', kind: 'event', city: 'susa', title: { AZ: 'DEMO: Muğam axşamı', ENG: 'DEMO: Mugham evening', RU: 'ДЕМО: Вечер мугама' }, place: 'Şuşa', price: '', startAt: null, source: 'Demo', demo: true },
-    { id: 'n-demo-2', kind: 'road', city: 'xankendi', title: { AZ: 'DEMO: Səhər saatlarında dumanlı ola bilər', ENG: 'DEMO: Possible fog in the morning', RU: 'ДЕМО: Утром возможен туман' }, desc: { AZ: 'Bu, nümunə xəbərdir.', ENG: 'This is a sample notice.', RU: 'Это пример новости.' }, source: 'Demo', demo: true }
+    { id: 'n-demo-1', kind: 'event', city: 'susa', title: { AZ: 'DEMO: Muğam axşamı', ENG: 'DEMO: Mugham evening', RU: 'ДЕМО: Вечер мугама' }, place: 'Şuşa', price: '', startAt: null, source: 'Demo', demo: true }
   ]
 };
