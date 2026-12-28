@@ -5,6 +5,7 @@ const config = require('../config');
 const db = require('../db');
 const { fail } = require('../utils');
 const { toBooking, findRow, save, statusChanged } = require('./bookings');
+const plans = require('./plans');
 
 const enabled = () => config.paymentProvider === 'mock' && !config.production && !!config.webhookSecret;
 const sign = raw => crypto.createHmac('sha256', config.webhookSecret).update(raw).digest('hex');
@@ -28,10 +29,22 @@ async function createSession(b, returnUrl) {
 }
 async function findSession(session) {
   const row = await db.one(db.from('bookings').select('*').eq('pay_session->>session', session));
-  return row ? { booking: toBooking(row), returnUrl: row.pay_session.returnUrl } : null;
+  if (row) {
+    const b = toBooking(row);
+    return { title: b.place.name, code: b.code, amount: b.payment.amount, currency: b.payment.currency, returnUrl: row.pay_session.returnUrl, hook: { bookingId: b.id }, query: `booking=${encodeURIComponent(b.id)}` };
+  }
+  const p = await plans.findBySession(session);
+  return p ? { title: 'AzTourism ' + p.plan[0].toUpperCase() + p.plan.slice(1), code: p.id, amount: Number(p.amount), currency: 'AZN', returnUrl: p.return_url, hook: { planPaymentId: p.id }, query: `plan=${p.plan}` } : null;
+}
+// Abunə paketi üçün ödəniş səhifəsi
+async function createPlanSession(user, plan, returnUrl) {
+  if (!enabled()) fail(503, 'PAYMENT_UNAVAILABLE', 'Onlayn ödəniş hazırda əlçatan deyil');
+  const p = await plans.createPayment(user.id, plan, checkReturnUrl(returnUrl));
+  return `${config.publicUrl}/v1/payments/mock/${p.session}`;
 }
 // Status yalnız imzalanmış webhook-a əsasən dəyişir
-async function applyWebhook({ bookingId, status, ref, amount }) {
+async function applyWebhook({ bookingId, planPaymentId, status, ref, amount }) {
+  if (planPaymentId) return status === 'success' ? plans.markPaid(String(planPaymentId), amount, ref) : { status: 'pending' };
   const b = toBooking(await findRow(String(bookingId || '')));
   if (!b) fail(404, 'NOT_FOUND', 'Rezerv tapılmadı');
   if (status !== 'success' || b.payment.status === 'paid') return b;
@@ -52,4 +65,4 @@ function refund() {
   if (!enabled()) fail(503, 'PAYMENT_UNAVAILABLE', 'Geri qaytarma üçün ödəniş provayderi qoşulmayıb');
 }
 
-module.exports = { enabled, sign, verify, createSession, findSession, applyWebhook, refund };
+module.exports = { enabled, sign, verify, createSession, createPlanSession, findSession, applyWebhook, refund };

@@ -2,7 +2,7 @@
 const router = require('express').Router();
 const db = require('../db');
 const A = require('../auth');
-const { placesByCategory, findBusiness } = require('../services/catalog');
+const { placesByCategory, findBusiness, findTour } = require('../services/catalog');
 const U = require('../utils');
 
 // GET /places?city=susa&category=hotels
@@ -19,6 +19,10 @@ router.get('/', async (req, res) => {
 // :id → "susa-shusha-hotel" (eyni id bir neçə kateqoriyadadırsa ?cat=hotels_susa)
 async function place(req) {
   const id = req.params.id, cat = req.query.cat;
+  if (cat === 'experiences') {
+    const t = await findTour(id);
+    return t && t.active && t.kind === 'experience' ? { catKey: cat, id, data: { name: t.title, desc: t.desc } } : U.notFound();
+  }
   let q = db.from('places').select('*').eq('id', id).eq('hidden', false).order('seq');
   if (cat) q = q.eq('cat_key', String(cat));
   const r = await db.one(q);
@@ -42,6 +46,11 @@ router.get('/:id/reviews', A.optionalUser, async (req, res) => {
 
 router.post('/:id/reviews', A.requireUser, A.limiter(20, 15), async (req, res) => {
   const p = await place(req), b = req.body || {};
+  // Mini-təcrübəyə yalnız iştirak edən (rezervi tamamlanmış) istifadəçi rəy yaza bilər
+  if (p.catKey === 'experiences') {
+    const done = await db.all(() => db.from('bookings').select('data').eq('user_id', req.user.id).eq('status', 'completed').order('seq'));
+    if (!done.some(r => r.data.place.catKey === 'experiences' && r.data.place.id === p.id)) U.fail(403, 'NOT_COMPLETED', 'Rəyi yalnız iştirak edənlər yaza bilər');
+  }
   const rating = U.num(b.rating, { min: 1, max: 5, name: 'rating' });
   if (!Number.isInteger(rating)) U.invalid('rating tam ədəd olmalıdır');
   const text = U.str(b.text, { max: 1000, required: true, name: 'Rəy' });

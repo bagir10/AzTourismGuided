@@ -44,8 +44,11 @@ function weatherAdvice(w) {
   return { tips: out, rainy: maxP >= 50 || ['rain', 'storm', 'snow', 'freezing', 'drizzle'].includes(wxOf(w.current.weather_code)[1]), cold: w.current.temperature_2m < 5, fog: [45, 48].includes(w.current.weather_code) };
 }
 
+// İş saatı həftənin günlərinə görə fərqli ola bilər: 7 sətirlik siyahı (B.e. → Bazar)
+const hoursToday = hours => (Array.isArray(hours) ? hours[(new Date().getDay() + 6) % 7] || '' : hours);
 // İş saatı: "09:00-18:00" (hər gün) və ya "10:00-02:00" (gecəyarıdan sonra)
 function openState(hours) {
+  hours = hoursToday(hours);
   if (!hours || typeof hours !== 'string') return null;
   if (/^(24\/7|00:00\s*[–-]\s*24:00)$/.test(hours.trim())) return { open: true, until: '24:00', from: '00:00' };
   const m = hours.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/); if (!m) return null;

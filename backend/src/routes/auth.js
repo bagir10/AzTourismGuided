@@ -4,7 +4,7 @@ const A = require('../auth');
 const { NO_PASSWORD, signInWithGoogle, removeOAuth } = require('../services/oauth');
 const { fail, uid, safeName, str, email, password } = require('../utils');
 
-const pub = u => ({ name: u.name, email: u.email, phone: u.phone || '' });
+const pub = u => ({ name: u.name, email: u.email, phone: u.phone || '', ...(u.role === 'admin' ? { role: 'admin' } : {}) });
 const limit = A.limiter(20, 15);
 const update = (id, values) => db.run(db.from('users').update(values).eq('id', id));
 

@@ -32,13 +32,16 @@ module.exports = function frontend() {
   const router = express.Router();
   router.get('/js/api.js', rewrite('js/api.js', [/const API_BASE = '';/, "const API_BASE = '/v1';"]));
   const key = publicKey();
-  const edits = [[/const AI_ENDPOINT = '';/, "const AI_ENDPOINT = '/v1/ai/ask';"]];
+  const edits = [];
+  // Dify qoşulmayıbsa sayt hər sualda 503 almır, birbaşa öz daxili köməkçisini işlədir
+  if (config.difyUrl && config.difyKey) edits.push([/const AI_ENDPOINT = '';/, "const AI_ENDPOINT = '/v1/ai/ask';"]);
   if (key) edits.push([/const SUPABASE_PUBLISHABLE_KEY = '[^']*';/, `const SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(key)};`]);
   if (key && config.supabaseUrl) edits.push([/const SUPABASE_URL = '[^']*';/, `const SUPABASE_URL = ${JSON.stringify(config.supabaseUrl)};`]);
   router.get('/js/config.js', rewrite('js/config.js', ...edits));
   const script = body => (req, res) => res.type('js').set('Cache-Control', 'no-cache').send(body);
   router.get('/js/data.js', script('const categoryData = {}; // məkanlar /v1/places-dən yüklənir\n'));
   router.get('/js/data-susa.js', script('// məkanlar /v1/places-dən yüklənir\n'));
+  router.get('/favicon.ico', (req, res) => res.sendFile(path.join(config.frontendDir, 'images', 'logo.png')));
   router.get('/', (req, res) => res.sendFile(path.join(config.frontendDir, 'index.html')));
   FILES.forEach(f => router.get('/' + f, (req, res) => res.sendFile(path.join(config.frontendDir, f))));
   // api.js, config.js, data.js və data-susa.js yuxarıdakı yollarda cavablanır, bura çatmır

@@ -148,7 +148,12 @@ async function renderPlans() {
 async function choosePlan(k) {
   const d = T();
   requireLogin(async () => {
-    if (k === 'free') { await API._testSubscribe('free').catch(() => {}); return renderPlans(); }
+    if (k === 'free') {
+      const q = { AZ: 'Ödənişli paket dərhal dayandırılacaq, qalan günlər qaytarılmır. Davam edilsin?', ENG: 'Your paid plan will end immediately and the remaining days are not refunded. Continue?', RU: 'Платный тариф закончится сразу, оставшиеся дни не возвращаются. Продолжить?' }[currentLang];
+      if (!confirm(q)) return;
+      try { await (API.live ? API.subscribe('free') : API._testSubscribe('free')); } catch (e) { alert(d.bk_err_send); }
+      return renderPlans();
+    }
     try {
       const r = await API.subscribe(k);
       if (r && r.paymentUrl) { location.href = r.paymentUrl; return; }

@@ -40,7 +40,9 @@ async function renderRewards() {
     return;
   }
   box.innerHTML = '<p class="muted">…</p>';
-  const r = await API.myRewards();
+  let r;
+  try { r = await API.myRewards(); }
+  catch (e) { box.innerHTML = `<p class="alert-band warn"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(d.ck_err_any)}</p>` + how; return; }
   const stats = [['fa-coins', r.balance, d.rw_balance], ['fa-fire', r.streak, d.rw_streak], ['fa-location-dot', r.placesToday, d.rw_today], ['fa-medal', r.badges.length + '/' + REWARD_BADGES.length, d.rw_badges]];
   const shop = REWARD_SHOP.map(it => {
     const have = it.kind === 'badge' && r.badges.includes(it.badge), off = it.available === false;
@@ -74,7 +76,7 @@ async function redeemItem(id) {
   const d = T(), it = REWARD_SHOP.find(x => x.id === id); if (!it) return;
   if (!confirm(fmt(d.rw_confirm, { n: L(it.name), c: it.cost }))) return;
   try { await API.redeem(id); renderRewards(); }
-  catch (e) { alert(d['rw_err_' + e.message] || d.ck_err_any); }
+  catch (e) { alert(d['rw_err_' + (e.code || e.message)] || d.ck_err_any); }
 }
 
 // ---------------- Check-in pəncərəsi ----------------

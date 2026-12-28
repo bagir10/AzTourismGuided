@@ -14,7 +14,7 @@ const fmt = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => (o && o[k] != nu
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const L = obj => (obj && typeof obj === 'object' ? (obj[currentLang] || obj.AZ || '') : (obj || ''));
 const routeKey = (c, i) => c + '|' + i;
-const isAdmin = () => !!(currentUser && ADMIN_EMAILS.includes(String(currentUser.email).toLowerCase()));
+const isAdmin = () => !!currentUser && (API.live ? currentUser.role === 'admin' : ADMIN_EMAILS.includes(String(currentUser.email).toLowerCase()));
 const cityName = c => c === 'susa' ? T().city_susa : c === 'xankendi' ? T().city_xankendi : T().opt_both;
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function closeModal(id) { document.getElementById(id).classList.remove('active'); }
@@ -55,7 +55,7 @@ function mergeBusinesses(list) {
     const first = s => String(s || '').split(/(?<=[.!?])\s/)[0];
     const item = { id: b.id, bizId: b.id, img: b.cover || '', gallery: b.gallery && b.gallery.length ? b.gallery : (b.cover ? [b.cover] : []),
       name: { AZ: b.name, ENG: b.name, RU: b.name }, short: { AZ: first(d.AZ), ENG: first(d.ENG || d.AZ), RU: first(d.RU || d.AZ) }, desc: d,
-      phones: b.phone ? [b.phone] : [], instagram: b.instagram || '', website: b.website || '', address: b.address || '', services: b.services || [], lat: b.lat, lng: b.lng, demo: !!b.demo };
+      phones: b.phone ? [b.phone] : [], instagram: b.instagram || '', website: b.website || '', address: b.address || '', services: b.services || [], hours: b.hours || '', lat: b.lat, lng: b.lng, demo: !!b.demo };
     categoryData[catKey] = (categoryData[catKey] || []).filter(x => x.id !== b.id).concat(item);
   });
 }
@@ -74,11 +74,11 @@ function tourAsItem(t) {
   return { id: t.id, img: fixImgPath(t.cover) || (it ? itemImg(it) : ''), gallery: t.gallery || [], name: t.title, short: t.desc, desc: t.desc, phones: ownerPhone(t) ? [ownerPhone(t)] : [], tour: t };
 }
 function ownerPhone(t) { const b = allBiz.find(x => x.id === t.owner); return b ? b.phone : ''; }
-const itemImg = it => fixImgPath(it.img) || ('images/' + it.id + '-1.jpg');
+const itemImg = it => it.noPhoto ? placeholderFor() : fixImgPath(it.img) || ('images/' + it.id + '-1.jpg');
 
 // Şəkli olmayan məkan: süni (Sİ və ya cizgi) şəkil göstərmirik, sadə "şəkil tezliklə" kartı göstəririk
-function imgFallback(el, catKey, id) { el.onerror = null; el.src = placeholderFor(catKey, id); el.classList.add('no-photo'); }
-function placeholderFor(catKey, id) {
+function imgFallback(el, catKey, id) { el.onerror = null; el.src = placeholderFor(); el.classList.add('no-photo'); }
+function placeholderFor() {
   const txt = { AZ: 'Şəkil tezliklə əlavə olunacaq', ENG: 'Photo coming soon', RU: 'Фото скоро появится' }[currentLang] || 'Photo coming soon';
   return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef3e8"/><stop offset="1" stop-color="#dfe8d4"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>' +
     '<g fill="none" stroke="#9aae86" stroke-width="5" stroke-linejoin="round"><rect x="164" y="84" width="72" height="52" rx="8"/><path d="M184 84l6-10h20l6 10"/><circle cx="200" cy="110" r="14"/></g>' +
@@ -101,7 +101,7 @@ function routeTypeLabel(catKey) {
 }
 function cardHTML(catKey, it) {
   const d = T(), title = L(it.name), k = routeKey(catKey, it.id);
-  const r = AZT.ratingOf(catKey, it.id);
+  const r = API.ratingOf(catKey, it.id);
   const fav = favs.includes(k);
   const svc = (it.services || []).filter(s => s.price).sort((a, b) => a.price - b.price)[0];
   return `<div class="item-card" onclick="location.hash='#/place/${catKey}/${it.id}'">
@@ -133,6 +133,7 @@ function tourCardHTML(t) {
 // SEVİMLİLƏR VƏ MARŞRUT
 // =====================================================================
 async function toggleFav(k) {
+  if (API.live && !isLoggedIn) return requireLogin(() => { if (!favs.includes(k)) toggleFav(k); }); // sevimlilər hesabda saxlanılır
   try { favs = await API.toggleFavorite(k); } catch (e) { return; }
   updateFavUI();
   if (currentPageId === 'p_account') renderAccount();
@@ -368,7 +369,7 @@ function renderDetail(catKey, id) {
   const d = T(), it = getEntity(catKey, id), box = document.getElementById('detailBody');
   if (!it) { box.innerHTML = `<div class="empty-box">${esc(d.search_empty)}</div>`; return; }
   currentDetail = { catKey, id };
-  const k = routeKey(catKey, id), fav = favs.includes(k), r = AZT.ratingOf(catKey, id);
+  const k = routeKey(catKey, id), fav = favs.includes(k), r = API.ratingOf(catKey, id);
   const gal = (it.gallery || []).filter(Boolean);
   const wa = (it.phones || []).map(waLink).find(Boolean);
   let contact = (it.phones || []).map(p => `<a href="tel:${esc(p.replace(/\s/g, ''))}"><i class="fa-solid fa-phone"></i> ${esc(p)}</a>`).join('');
@@ -382,7 +383,7 @@ function renderDetail(catKey, id) {
   box.innerHTML = `<div style="margin-bottom:18px;"><button class="back-btn" onclick="history.length>1?history.back():location.hash='#/explore'">${esc(d.btn_back)}</button></div>
     <div class="detail-grid">
       <div>
-        <div class="hero-wrap" style="--bg:url('${esc(itemImg(it))}')"><img id="detailImg" class="detail-hero-img" src="${esc(itemImg(it))}" alt="${esc(L(it.name))}" onerror="imgFallback(this,'${catKey}','${id}')" ${STORIES[id] ? `onclick="openAudio('${catKey}','${id}')" style="cursor:pointer"` : ''}>
+        <div class="hero-wrap" style="--bg:url('${esc(new URL(itemImg(it), document.baseURI).href)}')"><img id="detailImg" class="detail-hero-img" src="${esc(itemImg(it))}" alt="${esc(L(it.name))}" onerror="imgFallback(this,'${catKey}','${id}')" ${STORIES[id] ? `onclick="openAudio('${catKey}','${id}')" style="cursor:pointer"` : ''}>
           ${STORIES[id] ? `<button class="au-hero" onclick="openAudio('${catKey}','${id}')"><i class="fa-solid fa-headphones"></i> ${esc(d.au_listen)} <small>2–3 ${esc(d.au_min)}</small></button>` : ''}</div>
         ${gal.length > 1 ? `<div class="thumbs">${gal.map((g, i) => `<img src="${esc(g)}" class="${i === 0 ? 'on' : ''}" alt="" onerror="this.remove()" onclick="document.getElementById('detailImg').src=this.src; document.querySelector('.hero-wrap').style.setProperty('--bg','url('+this.src+')'); this.parentNode.querySelectorAll('img').forEach(x=>x.classList.remove('on')); this.classList.add('on')">`).join('')}</div>` : ''}
         <div class="d-block"><h3>${esc(d.d_about)}</h3><p class="d-desc">${esc(L(it.desc))}</p></div>
@@ -394,7 +395,7 @@ function renderDetail(catKey, id) {
         <h1>${esc(L(it.name))}</h1>
         <div class="d-loc"><span><i class="fa-solid fa-location-dot"></i> ${esc(cityName(catKey.split('_')[1]))}</span><span>${esc(catTypeLabel(catKey))}</span>${r ? `<span>★ ${r.avg.toFixed(1)} (${r.count})</span>` : ''}${it.demo ? `<span style="background:var(--gold);color:#1f2a1a">${esc(d.demo_tag)}</span>` : ''}</div>
         <p class="muted">${esc(L(it.short))}</p>
-        ${(() => { const st = openState(it.hours); return st ? `<p class="hours-line ${st.open ? 'open' : ''}"><i class="fa-regular fa-clock"></i> ${esc(st.open ? fmt(d.open_until, { t: st.until }) : fmt(d.closed_now, { t: st.from }))} · ${esc(it.hours)}</p>` : ''; })()}
+        ${(() => { const st = openState(it.hours); return st ? `<p class="hours-line ${st.open ? 'open' : ''}"><i class="fa-regular fa-clock"></i> ${esc(st.open ? fmt(d.open_until, { t: st.until }) : fmt(d.closed_now, { t: st.from }))} · ${esc(hoursToday(it.hours))}</p>` : ''; })()}
         <div class="d-actions">
           ${bookType(catKey) ? `<button class="btn btn-primary" onclick="startBooking(['${k}'])"><i class="fa-solid fa-calendar-check"></i> ${esc(d.bk_book)}</button>` : ''}
           ${canCheckIn(catKey) ? `<button class="btn btn-ghost ck-btn" onclick="openCheckin('${catKey}','${id}')"><i class="fa-solid fa-location-crosshairs"></i> ${esc(d.ck_btn)} <small>+${REWARDS.checkinCoins}</small></button>` : ''}
@@ -414,16 +415,17 @@ function renderDetail(catKey, id) {
 async function renderReviews() {
   const box = document.getElementById('detailReviews');
   if (!box || !currentDetail) return;
-  const expOnly = currentDetail.catKey === 'experiences';
-  const canWrite = isLoggedIn && (!expOnly || await canReviewExperience(currentDetail.id));
-  const d = T(), { catKey, id } = currentDetail;
-  const list = AZT.reviewsFor(catKey, id).slice().sort((a, b) => b.date - a.date);
-  const r = AZT.ratingOf(catKey, id);
+  const d = T(), shown = currentDetail, { catKey, id } = shown, expOnly = catKey === 'experiences';
+  const canWrite = isLoggedIn && (!expOnly || await canReviewExperience(id));
+  let list = [];
+  try { list = await API.reviews(catKey, id); } catch (e) {}
+  if (currentDetail !== shown) return; // cavab gələnə qədər başqa məkana keçilib
+  const r = list.length ? { avg: list.reduce((s, x) => s + Number(x.rating || 0), 0) / list.length, count: list.length } : null;
   const stars = n => '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n));
   const loc = { AZ: 'az-AZ', ENG: 'en-GB', RU: 'ru-RU' }[currentLang];
   let html = `<div class="reviews-head"><h3>${esc(d.rev_title)}</h3>` + (r ? `<div class="rev-avg"><span class="stars">${stars(r.avg)}</span> ${r.avg.toFixed(1)} <small>(${r.count})</small></div>` : '') + `</div>`;
   html += list.length ? list.map(x => `<div class="rev-item"><b>${esc(x.name)}</b> <span class="stars">${stars(x.rating)}</span><small>${new Date(x.date).toLocaleDateString(loc)}</small>` +
-    ((currentUser && currentUser.email === x.email) ? ` <a style="font-size:12px;color:var(--coral);cursor:pointer;margin-left:8px;" onclick="deleteReview('${x.id}')">${esc(d.rev_del)}</a>` : '') + `<p>${esc(x.text)}</p></div>`).join('')
+    ((isLoggedIn && x.mine) ? ` <a style="font-size:12px;color:var(--coral);cursor:pointer;margin-left:8px;" onclick="deleteReview('${x.id}')">${esc(d.rev_del)}</a>` : '') + `<p>${esc(x.text)}</p></div>`).join('')
     : `<div class="rev-empty">${esc(d.rev_none)}</div>`;
   html += canWrite ? `<div class="rev-form"><div class="star-pick">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= revStars ? 'on' : ''}" onclick="revStars=${n}; renderReviewStars()">★</button>`).join('')}</div>
       <textarea id="revText" placeholder="${esc(d.rev_ph)}"></textarea><p id="revErr" class="err-text" style="margin-bottom:6px;"></p>
@@ -433,17 +435,16 @@ async function renderReviews() {
   box.innerHTML = html;
 }
 function renderReviewStars() { document.querySelectorAll('.star-pick button').forEach((b, i) => b.classList.toggle('on', i < revStars)); }
-function submitReview() {
+async function submitReview() {
   const text = (document.getElementById('revText').value || '').trim();
   if (!revStars || text.length < 3) { document.getElementById('revErr').innerText = T().rev_need; return; }
-  const all = AZT.reviews(), k = currentDetail.catKey + '|' + currentDetail.id;
-  (all[k] = all[k] || []).push({ id: 'r' + Date.now().toString(36), name: currentUser.name, email: currentUser.email, rating: revStars, text: text.slice(0, 1000), date: Date.now() });
-  AZT.set(AZT.K.reviews, all); revStars = 0; renderReviews();
+  try { await API.addReview(currentDetail.catKey, currentDetail.id, { rating: revStars, text: text.slice(0, 1000) }); }
+  catch (e) { document.getElementById('revErr').innerText = T().bk_err_send + (e.message ? ' (' + e.message + ')' : ''); return; }
+  revStars = 0; renderReviews();
 }
-function deleteReview(rid) {
-  const all = AZT.reviews(), k = currentDetail.catKey + '|' + currentDetail.id;
-  all[k] = (all[k] || []).filter(x => !(x.id === rid && currentUser && x.email === currentUser.email));
-  AZT.set(AZT.K.reviews, all); renderReviews();
+async function deleteReview(rid) {
+  try { await API.deleteReview(currentDetail.catKey, currentDetail.id, rid); } catch (e) { alert(T().bk_err_send); }
+  renderReviews();
 }
 
 // =====================================================================
@@ -503,17 +504,21 @@ async function submitAuth() {
     return err({ EMAIL_EXISTS: d.auth_err_exists, NOT_FOUND: d.auth_err_noacc, WRONG_PASSWORD: d.auth_err_wrong, BLOCKED: d.auth_err_blocked }[e.code] || e.message);
   }
   btn.disabled = false; isLoggedIn = true;
+  await loadFavs();
   closeAuthModal(); renderHeaderUser();
   if (afterLogin) { const f = afterLogin; afterLogin = null; f(); } else router();
 }
-function logoutUser() {
-  API.logout(); isLoggedIn = false; currentUser = null; bk = null;
+// Server rejimində sevimlilər hesaba bağlıdır: giriş və çıxışda yenilənir
+async function loadFavs() { try { favs = await API.favorites(); } catch (e) { favs = []; } updateFavUI(); }
+async function logoutUser() {
+  isLoggedIn = false; currentUser = null; bk = null;
+  await API.logout(); await loadFavs();
   renderHeaderUser(); location.hash = '#/';
 }
 function openDeleteAccountModal() { document.getElementById('deleteAccountModal').classList.add('active'); }
-function confirmDeleteAccount() {
+async function confirmDeleteAccount() {
   closeModal('deleteAccountModal');
-  API.deleteAccount().catch(() => {});
+  try { await API.deleteAccount(); } catch (e) { alert(T().bk_err_send + (e.message ? ' (' + e.message + ')' : '')); return; }
   isLoggedIn = false; currentUser = null; renderHeaderUser(); location.hash = '#/';
   alert({ AZ: 'Hesabınız silindi.', ENG: 'Your account has been deleted.', RU: 'Ваш аккаунт удалён.' }[currentLang]);
 }
@@ -522,7 +527,7 @@ function requireLogin(fn) { if (isLoggedIn) return fn(); afterLogin = fn; openAu
 // =====================================================================
 // DƏSTƏK: Sİ / daxili köməkçi → həll olmasa operatora yönləndirmə
 // =====================================================================
-let supSession = null, supBusy = false, supFails = 0;
+let supSession = null, supBusy = false, supFails = 0, supHistory = [];
 const QUICK = ['emerg', 'trip', 'sights', 'hotels', 'food', 'route', 'operator'];
 const INTENT = {
   emerg: ['təcili', 'tecili', 'sos', '112', '103', '102', '101', 'polis', 'yanğın', 'yangin', 'təcili yardım', 'xəstə', 'mina', 'emergency', 'police', 'ambulance', 'fire', 'mine', 'экстрен', 'полиц', 'скор', 'пожар', 'мин'],
@@ -546,11 +551,9 @@ function supAdd(role, html, src) {
 }
 function supLog(role, text, src) {
   if (!supSession) return;
-  const log = AZT.get(AZT.K.support, []);
-  let s = log.find(x => x.id === supSession);
-  if (!s) { s = { id: supSession, user: currentUser ? currentUser.email : null, started: Date.now(), messages: [] }; log.push(s); }
-  s.messages.push({ role, text: String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), t: Date.now(), src: src || '' });
-  AZT.set(AZT.K.support, log.slice(-200));
+  const msg = { role, text: String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), t: Date.now(), src: src || '' };
+  if (!msg.text) return;
+  supHistory.push(msg); API.logChat(supSession, msg);
 }
 function renderQuick() {
   const d = T();
@@ -560,7 +563,7 @@ function openSupport(topic) {
   const d = T();
   document.getElementById('supportInput').placeholder = d.sup_ph;
   if (!supSession) {
-    supSession = 's' + Date.now().toString(36); supFails = 0;
+    supSession = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); supFails = 0; supHistory = [];
     document.getElementById('supportMsgs').innerHTML = '';
     supAdd('bot', fmt(d.sup_hello, { n: currentUser && currentUser.name ? ', ' + esc(currentUser.name.split(' ')[0]) : '' }));
     supAdd('bot', `<b>${esc(d.sup_emerg_t)}</b>` + d.a_emerg.replace(/^[^<]*/, ''));
@@ -624,8 +627,7 @@ async function sendTicket(btn) {
   if (!v('opName') || !v('opContact') || !v('opMsg')) { document.getElementById('opErr').innerText = d.op_need; return; }
   btn.disabled = true;
   try {
-    const log = (AZT.get(AZT.K.support, []).find(s => s.id === supSession) || {}).messages || [];
-    const t = await API.createTicket({ name: v('opName'), contact: v('opContact'), message: v('opMsg'), chatId: supSession, chat: log.slice(-12), lang: currentLang });
+    const t = await API.createTicket({ name: v('opName'), contact: v('opContact'), message: v('opMsg'), chatId: supSession, chat: supHistory.slice(-12), lang: currentLang });
     btn.closest('.op-box').outerHTML = `<p style="margin-top:8px"><i class="fa-solid fa-circle-check" style="color:var(--brand)"></i> ${esc(fmt(d.op_sent, { c: t.code }))}</p>`;
     supLog('bot', fmt(d.op_sent, { c: t.code }), 'local');
   } catch (e) { btn.disabled = false; document.getElementById('opErr').innerText = d.bk_err_send; }
@@ -758,6 +760,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   try { const l = localStorage.getItem('azturizm_lang'); if (l && translations[l]) currentLang = l; } catch (e) {}
   try { await API.init(); } catch (e) {}
   try { await API.loadPlaces(); } catch (e) { console.error('Məkanlar yüklənmədi:', e); }
+  try { await API.loadRatings(); } catch (e) {}
   normalizePlaces();
   try { allBiz = await API.publicBusinesses(); mergeBusinesses(allBiz); } catch (e) { allBiz = []; }
   try { const ts = await API.publicTours(); allTours = ts.filter(t => t.kind !== 'experience'); allExps = ts.filter(t => t.kind === 'experience'); } catch (e) { allTours = []; allExps = []; }

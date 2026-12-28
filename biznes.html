@@ -251,7 +251,7 @@
           <label>Örtük şəkli</label><input type="file" accept="image/*" onchange="pickCover(this)"><img id="pCoverPrev" class="cover-prev" src="${esc(b.cover || '')}" alt="" style="${b.cover ? '' : 'visibility:hidden'}">
           <label style="margin-top:16px">Qalereya (bir neçə şəkil seçə bilərsiniz)</label><input type="file" accept="image/*" multiple onchange="pickGallery(this)">
           <div class="thumb-row" id="pGal"></div>
-          <p class="side-note">Test rejimində şəkillər kiçildilərək brauzerdə saxlanılır. Server qoşulanda şəkillər serverə yüklənəcək.</p></div>
+          ${API.live ? '' : '<p class="side-note">Test rejimində şəkillər kiçildilərək brauzerdə saxlanılır. Server qoşulanda şəkillər serverə yüklənəcək.</p>'}</div>
         <div class="err" id="pErr"></div><button class="btn" onclick="savePage()"><i class="fa-solid fa-floppy-disk"></i> Yadda saxla</button> <span id="pMsg" style="color:var(--ok);font-weight:600;margin-left:8px"></span>`;
       pageImgs = { cover: b.cover || '', gallery: (b.gallery || []).slice() };
       renderGal();
@@ -384,9 +384,17 @@
     }
     function bReject(id) { const m = prompt('Rədd səbəbi:', 'Bu tarixdə yer yoxdur.'); if (m !== null) bAct(id, 'reject', { message: m }); }
 
+    // Server xətası (məs. baza qaydası) istifadəçidən gizlənmir; sessiya bitibsə giriş səhifəsinə qayıdır
+    window.addEventListener('unhandledrejection', ev => {
+      const e = ev.reason; if (!API.live || !e || !e.status) return;
+      ev.preventDefault();
+      if (e.status === 401) { localStorage.removeItem(API.BIZ_TOKEN_KEY); location.reload(); } else alert('Xəta: ' + e.message);
+    });
+
     // ---------- Başlanğıc ----------
     (async () => {
       await API.init().catch(() => {});
+      await API.loadPlaces().catch(() => {}); // tur proqramındakı məkan id-ləri üçün
       renderTypes();
       document.getElementById('demoAcc').innerHTML = API.live ? '' : '<b>Test üçün demo hesablar</b> (parol: demo123):<br>qarabag@demo.az · susa@demo.az · zefer@demo.az (tur şirkətləri)<br>dagevi@demo.az (qonaq evi) · usta@demo.az (təcrübələr)<br>aysel@demo.az (tələbə)<br>vito1@demo.az (sürücü)';
       biz = await API.bizMe();

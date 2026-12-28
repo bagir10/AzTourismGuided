@@ -17,6 +17,8 @@ module.exports = {
   supabaseKey: env.SUPABASE_SECRET_KEY || '',
   supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY || '',
   uploadDir: path.resolve(root, env.UPLOAD_DIR || './uploads'),
+  // Tələbə biletləri: heç bir ünvanla paylanmır, yalnız adminə API ilə verilir
+  privateDir: path.resolve(root, env.PRIVATE_DIR || (env.UPLOAD_DIR || './uploads') + '-private'),
   trustProxy: Number(env.TRUST_PROXY) || 0,
   adminEmail: (env.ADMIN_EMAIL || 'admin@azturizm.az').toLowerCase(),
   adminPassword: env.ADMIN_PASSWORD || '',

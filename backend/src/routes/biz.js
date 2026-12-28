@@ -4,14 +4,30 @@ const db = require('../db');
 const A = require('../auth');
 const U = require('../utils');
 const { bizObject, findBusiness, listTours } = require('../services/catalog');
-const { storeImage } = require('../services/images');
+const { storeImage, savePrivate, removePrivate } = require('../services/images');
+const rewards = require('../services/rewards');
 const tours = require('../services/tours');
 const bookings = require('../services/bookings');
 const trips = require('../services/trips');
 const { notify } = require('../services/notify');
 
-const TYPES = ['hotel', 'guesthouse', 'restaurant', 'tour', 'operator'];
+const TYPES = ['hotel', 'guesthouse', 'restaurant', 'tour', 'operator', 'host', 'student', 'transport'];
 const limit = A.limiter(20, 15);
+// Kep tələbə və sürücü profilinin öz sahələri
+function profileFields(type, p) {
+  const out = {};
+  if (type === 'student') {
+    ['university', 'faculty', 'course'].forEach(k => { if (p[k] !== undefined) out[k] = U.str(p[k], { max: 120 }); });
+    if (p.languages !== undefined) out.languages = ['AZ', 'ENG', 'RU'].filter(l => U.list(p.languages, 5).includes(l));
+  }
+  if (type === 'transport') {
+    if (p.vehicle !== undefined) out.vehicle = U.str(p.vehicle, { max: 100 });
+    if (p.whatsapp !== undefined) out.whatsapp = p.whatsapp ? U.phone(p.whatsapp) : '';
+    if (p.route !== undefined) out.route = U.tri(p.route, 300);
+    if (p.seats !== undefined) { const n = U.optNum(p.seats, { min: 1, max: 60, name: 'Yer sayı' }); out.seats = n && Math.floor(n); }
+  }
+  return out;
+}
 const self = async id => bizObject(await findBusiness(id));
 
 router.post('/register', limit, async (req, res) => {
@@ -20,14 +36,24 @@ router.post('/register', limit, async (req, res) => {
   const data = {
     name: U.safeName(b.name, { max: 120, required: true, name: 'Biznesin adı' }),
     city: U.oneOf(b.city, ['susa', 'xankendi'], 'city'),
-    phone: U.str(b.phone, { max: 30, required: true, name: 'Telefon' }),
+    phone: U.phone(b.phone),
     contactName: U.safeName(b.contactName, { max: 100 }),
-    desc: { AZ: '', ENG: '', RU: '' }, services: [], gallery: [], cover: '', address: '', instagram: '', website: '', lat: null, lng: null
+    desc: { AZ: '', ENG: '', RU: '' }, services: [], gallery: [], cover: '', address: '', instagram: '', website: '', lat: null, lng: null, ...profileFields(type, b)
   };
   const mail = U.email(b.email), hash = await A.hashPassword(U.password(b.password));
   const id = U.uid('biz-');
+  if (type === 'student') {
+    if (!data.university) U.invalid('Universitetin adını yazın');
+    data.ticketFile = savePrivate(b.ticket);
+  }
   try { await db.run(db.from('businesses').insert({ id, email: mail, pass_hash: hash, type, status: 'pending', created: Date.now(), data })); }
-  catch (e) { if (db.isDuplicate(e)) U.fail(409, 'EMAIL_EXISTS', 'Bu e-poçtla biznes artıq var'); throw e; }
+  catch (e) {
+    removePrivate(data.ticketFile);
+    if (db.isDuplicate(e)) U.fail(409, 'EMAIL_EXISTS', 'Bu e-poçtla biznes artıq var');
+    // Köhnə bazada yeni növlər (host, student, transport) hələ icazəli deyil
+    if (e.dbCode === '23514') U.fail(503, 'MIGRATION_REQUIRED', 'Bu biznes növü üçün supabase_migration_frontend_v2.sql işlədilməlidir');
+    throw e;
+  }
   await notify('admin', 'business.new', { name: data.name, type });
   res.status(201).json({ token: await A.createSession('biz', id), business: await self(id) });
 });
@@ -54,6 +80,9 @@ router.patch('/me', async (req, res) => {
   if (p.contactName !== undefined) data.contactName = U.safeName(p.contactName, { max: 100 });
   if (p.address !== undefined) data.address = U.str(p.address, { max: 300 });
   if (p.instagram !== undefined) data.instagram = U.str(p.instagram, { max: 60 }).replace(/[^\w.]/g, '');
+  Object.assign(data, profileFields(req.biz.type, p));
+  if (p.hours !== undefined) data.hours = U.hoursRange(p.hours);
+  if (p.acceptsCoupons !== undefined) data.acceptsCoupons = p.acceptsCoupons === true;
   if (p.website !== undefined) data.website = U.httpUrl(p.website);
   if (p.desc !== undefined) data.desc = U.tri(p.desc);
   if (p.cover !== undefined) data.cover = storeImage(p.cover);
@@ -79,9 +108,21 @@ router.post('/bookings/:id/:action', async (req, res) => {
 });
 
 router.get('/tours', async (req, res) => res.json(await listTours(req.biz.id)));
-router.post('/tours', async (req, res) => res.status(201).json(await tours.create(req.biz.id, req.body || {})));
-router.put('/tours/:id', async (req, res) => res.json(await tours.update(req.params.id, req.biz.id, req.body || {})));
+// Təcrübə ustası yalnız mini-təcrübə, tur şirkəti yalnız tur yarada bilər
+function tourBody(req) {
+  const kind = { host: 'experience', tour: 'tour', operator: 'tour' }[req.biz.type] || U.fail(403, 'FORBIDDEN', 'Bu biznes növü tur yarada bilməz');
+  return { ...req.body, kind };
+}
+router.post('/tours', async (req, res) => res.status(201).json(await tours.create(req.biz.id, tourBody(req))));
+router.put('/tours/:id', async (req, res) => res.json(await tours.update(req.params.id, req.biz.id, tourBody(req))));
 router.delete('/tours/:id', async (req, res) => res.json(await tours.remove(req.params.id, req.biz.id)));
+
+// ---- QR check-in və kuponlar ----
+router.post('/qr', async (req, res) => res.json(await rewards.qr(req.biz, !!(req.body || {}).regenerate)));
+router.post('/coupons/:action', A.limiter(60, 15), async (req, res) => {
+  const use = U.oneOf(req.params.action, ['check', 'use'], 'action') === 'use';
+  res.json(await rewards.coupon(req.biz, (req.body || {}).code, use));
+});
 
 router.get('/trip-requests', async (req, res) => res.json(await trips.forBiz(req.biz.id)));
 router.post('/trip-requests/:id/offer', async (req, res) => res.json(await trips.sendOffer(req.biz, req.params.id, req.body || {})));

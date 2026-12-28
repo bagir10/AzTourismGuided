@@ -35,6 +35,24 @@ async function all(build) {
   }
 }
 const isDuplicate = e => !!e && e.dbCode === '23505';
+// Cədvəl və ya sütun yoxdur: miqrasiya faylı hələ Supabase-də işlədilməyib
+const isMissing = e => !!e && ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(e.dbCode);
+let warned = false;
+// Oxuma sorğusu: miqrasiya işlədilməyibsə sayt dayanmır, bölmə boş qalır
+async function optional(promise, fallback) {
+  try { return await promise; }
+  catch (e) {
+    if (!isMissing(e)) throw e;
+    if (!warned) { warned = true; console.warn('DİQQƏT: Supabase-də backend/supabase_migration_frontend_v2.sql işlədilməyib:', e.message); }
+    return fallback;
+  }
+}
+// Siyahı uzun olanda sorğu ünvanı limiti aşmasın deyə hissə-hissə oxunur
+async function byIds(table, column, ids, cols = '*') {
+  const uniq = [...new Set(ids)], out = [];
+  for (let i = 0; i < uniq.length; i += 100) out.push(...await all(() => from(table).select(cols).in(column, uniq.slice(i, i + 100)).order(column)));
+  return out;
+}
 
 // jsonb sənədini təhlükəsiz dəyişmək: başqa sorğu araya girib yazıbsa, yenidən oxuyub təkrarlayır
 async function mutate(table, id, fn) {
@@ -57,4 +75,4 @@ const auth = () => getClient().auth;
 // Yalnız testlər üçün: saxta klient
 const useClient = c => { client = c; };
 
-module.exports = { auth, from, run, one, all, mutate, isDuplicate, useClient };
+module.exports = { auth, from, run, one, all, mutate, isDuplicate, isMissing, optional, byIds, useClient };

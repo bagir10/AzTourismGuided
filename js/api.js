@@ -18,12 +18,12 @@ const API = {
   async req(method, path, body) {
     const headers = { 'Accept': 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const tok = localStorage.getItem(API.TOKEN_KEY);
+    const tok = localStorage.getItem(path.startsWith('/biz/') ? API.BIZ_TOKEN_KEY : API.TOKEN_KEY); // biznes paneli öz tokeni ilə
     if (tok) headers['Authorization'] = 'Bearer ' + tok;
     const r = await fetch(API_BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     let data = null;
     try { data = await r.json(); } catch (e) {}
-    if (!r.ok) { const err = new Error((data && data.error && data.error.message) || ('HTTP ' + r.status)); err.code = data && data.error && data.error.code; err.status = r.status; throw err; }
+    if (!r.ok) { const err = new Error((data && data.error && data.error.message) || ('HTTP ' + r.status)); err.code = data && data.error && data.error.code; err.status = r.status; err.dist = data && data.error && data.error.dist; throw err; }
     return data;
   },
   wait(ms) { return new Promise(res => setTimeout(res, ms || 250)); },
@@ -59,7 +59,7 @@ const API = {
     localStorage.removeItem(AZT.K.session);
   },
   async me() {
-    if (API.live) { if (!localStorage.getItem(API.TOKEN_KEY)) return null; try { return await API.req('GET', '/auth/me'); } catch (e) { localStorage.removeItem(API.TOKEN_KEY); return null; } }
+    if (API.live) { if (!localStorage.getItem(API.TOKEN_KEY)) return null; try { return await API.req('GET', '/auth/me'); } catch (e) { if (e.status === 401) localStorage.removeItem(API.TOKEN_KEY); return null; } }
     const u = AZT.currentUser(); return u ? API._pub(u) : null;
   },
   async deleteAccount() {
@@ -173,9 +173,123 @@ const API = {
     AZT.set(AZT.K.seeded, true);
   },
 
-  // Server rejimində data.js boş göndərilir, məkanlar serverdən gəlir. Test rejimində data.js işləyir.
-  async loadPlaces() {
-    if (API.live) Object.assign(categoryData, await API.req('GET', '/places'));
+  // =================================================================
+  // MƏKANLAR
+  // Server rejimində data.js boş göndərilir, məkanlar bazadan gəlir və admin dəyişiklikləri bazaya yazılır.
+  // Test rejimində data.js + admin dəyişiklikləri (localStorage) işləyir.
+  // =================================================================
+  async loadPlaces({ admin } = {}) {
+    if (!API.live) return;
+    Object.keys(categoryData).forEach(k => delete categoryData[k]);
+    Object.assign(categoryData, await API.req('GET', admin ? '/admin/places' : '/places'));
+  },
+  // prev: redaktə olunan məkanın əvvəlki yeri { cat, id }, yeni məkanda null
+  async adminSavePlace(cat, item, prev) {
+    if (API.live) {
+      const body = Object.assign({ phones: [], instagram: '', tiktok: '', hidden: false, hours: null, lat: null, lng: null }, item);
+      const url = p => '/admin/places/' + encodeURIComponent(p.id) + '?cat=' + encodeURIComponent(p.cat);
+      if (prev && prev.cat === cat) await API.req('PUT', url(prev), body);
+      else {
+        await API.req('POST', '/admin/places', Object.assign(body, { catKey: cat }));
+        if (prev) await API.req('DELETE', url(prev));
+      }
+      return API.loadPlaces({ admin: true });
+    }
+    const o = API._overrides(), k = cat + '|' + item.id;
+    o.items[k] = item;
+    o.deleted = o.deleted.filter(x => x !== k);
+    if (!AZT.set(AZT.K.overrides, o)) API.fail('STORAGE_FULL');
+    categoryData[cat] = categoryData[cat] || [];
+    const i = categoryData[cat].findIndex(x => x.id === item.id);
+    if (i >= 0) categoryData[cat][i] = item; else categoryData[cat].push(item);
+    if (prev && prev.cat !== cat) await API.adminDeletePlace(prev.cat, prev.id);
+  },
+  async adminDeletePlace(cat, id) {
+    if (API.live) {
+      await API.req('DELETE', '/admin/places/' + encodeURIComponent(id) + '?cat=' + encodeURIComponent(cat));
+      return API.loadPlaces({ admin: true });
+    }
+    const o = API._overrides(), k = cat + '|' + id;
+    delete o.items[k];
+    if (!o.deleted.includes(k)) o.deleted.push(k);
+    AZT.set(AZT.K.overrides, o);
+    categoryData[cat] = (categoryData[cat] || []).filter(x => x.id !== id);
+  },
+  _overrides() { const o = AZT.get(AZT.K.overrides, null) || {}; o.items = o.items || {}; o.deleted = o.deleted || []; return o; },
+
+  // =================================================================
+  // RƏYLƏR
+  _ratings: {},
+  async loadRatings() { if (API.live) API._ratings = await API.req('GET', '/reviews/summary'); },
+  // Kartlar sinxron çəkildiyi üçün reytinq əvvəlcədən yüklənmiş keşdən oxunur
+  ratingOf(cat, id) { return API.live ? API._ratings[cat + '|' + id] || null : AZT.ratingOf(cat, id); },
+  _reviewsUrl(cat, id) { return '/places/' + encodeURIComponent(id) + '/reviews?cat=' + encodeURIComponent(cat); },
+  async reviews(cat, id) {
+    if (API.live) return API.req('GET', API._reviewsUrl(cat, id));
+    const me = AZT.currentUser();
+    return AZT.reviewsFor(cat, id).map(r => Object.assign({ mine: !!me && me.email === r.email }, r)).sort((a, b) => b.date - a.date);
+  },
+  async addReview(cat, id, { rating, text }) {
+    if (API.live) { await API.req('POST', API._reviewsUrl(cat, id), { rating, text }); return API.loadRatings(); }
+    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
+    const all = AZT.reviews(), k = cat + '|' + id;
+    (all[k] = all[k] || []).push({ id: 'r' + Date.now().toString(36), name: me.name, email: me.email, rating, text: text.slice(0, 1000), date: Date.now() });
+    AZT.set(AZT.K.reviews, all);
+  },
+  async deleteReview(cat, id, reviewId) {
+    if (API.live) { await API.req('DELETE', '/reviews/' + encodeURIComponent(reviewId)); return API.loadRatings(); }
+    const all = AZT.reviews(), k = cat + '|' + id;
+    all[k] = (all[k] || []).filter(x => x.id !== reviewId);
+    if (!all[k].length) delete all[k];
+    AZT.set(AZT.K.reviews, all);
+  },
+  async adminReviews() {
+    if (API.live) return API.req('GET', '/admin/reviews');
+    const out = [], all = AZT.reviews(), feat = AZT.get(AZT.K.featured, []);
+    Object.keys(all).forEach(k => { const [cat, pid] = k.split('|'); (all[k] || []).forEach(r => out.push(Object.assign({ cat, pid, featured: feat.includes(r.id) }, r))); });
+    return out.sort((a, b) => b.date - a.date);
+  },
+
+  // =================================================================
+  // Sİ SÖHBƏT JURNALI
+  // =================================================================
+  _chatQueue: Promise.resolve(),
+  // Mesajlar ardıcıl göndərilir ki, serverdə sıra pozulmasın; jurnal xətası söhbəti dayandırmır
+  logChat(chatId, msg) {
+    if (API.live) {
+      API._chatQueue = API._chatQueue.then(() => API.req('POST', '/support/messages', { chatId, role: msg.role, text: msg.text.slice(0, 3000), src: msg.src })).catch(() => {});
+      return;
+    }
+    const log = AZT.get(AZT.K.support, []);
+    let s = log.find(x => x.id === chatId);
+    if (!s) { const me = AZT.currentUser(); s = { id: chatId, user: me ? me.email : null, started: Date.now(), messages: [] }; log.push(s); }
+    s.messages.push(msg);
+    AZT.set(AZT.K.support, log.slice(-200));
+  },
+  async adminChats() {
+    if (API.live) return API.req('GET', '/admin/support');
+    return AZT.get(AZT.K.support, []).slice().reverse();
+  },
+  async adminClearChats() {
+    if (API.live) return API.req('DELETE', '/admin/support');
+    localStorage.removeItem(AZT.K.support);
+  },
+
+  // =================================================================
+  // İSTİFADƏÇİLƏR (admin)
+  // =================================================================
+  async adminUsers() {
+    if (API.live) return API.req('GET', '/admin/users');
+    return AZT.users();
+  },
+  async adminBlockUser(email, blocked) {
+    if (API.live) return API.req('POST', '/admin/users/' + encodeURIComponent(email) + '/block', { blocked });
+    const list = AZT.users(), u = list.find(x => x.email === email);
+    if (u) { u.blocked = blocked; AZT.saveUsers(list); }
+  },
+  async adminDeleteUser(email) {
+    if (API.live) return API.req('DELETE', '/admin/users/' + encodeURIComponent(email));
+    AZT.saveUsers(AZT.users().filter(x => x.email !== email));
   },
 
   // Profil məlumatı (ad, telefon)
@@ -242,11 +356,11 @@ const API = {
     localStorage.setItem(AZT.K.bizSession, b.id); return API._pubBiz(b);
   },
   async bizLogout() {
-    if (API.live) { localStorage.removeItem(API.BIZ_TOKEN_KEY); return; }
+    if (API.live) { try { await API.req('POST', '/biz/logout'); } catch (e) {} localStorage.removeItem(API.BIZ_TOKEN_KEY); return; }
     localStorage.removeItem(AZT.K.bizSession);
   },
   async bizMe() {
-    if (API.live) { if (!localStorage.getItem(API.BIZ_TOKEN_KEY)) return null; try { return await API.req('GET', '/biz/me'); } catch (e) { return null; } }
+    if (API.live) { if (!localStorage.getItem(API.BIZ_TOKEN_KEY)) return null; try { return await API.req('GET', '/biz/me'); } catch (e) { if (e.status === 401) localStorage.removeItem(API.BIZ_TOKEN_KEY); return null; } }
     const id = localStorage.getItem(AZT.K.bizSession);
     const b = id && AZT.get(AZT.K.businesses, []).find(x => x.id === id);
     return b ? API._pubBiz(b) : null;
@@ -263,6 +377,8 @@ const API = {
     if (API.live) return API.req('GET', '/admin/businesses');
     return AZT.get(AZT.K.businesses, []).map(API._pubBiz).sort((a, b) => b.created - a.created);
   },
+  // Tələbə bileti gizlidir: server onu yalnız adminə, ayrıca sorğu ilə verir
+  async adminBizTicket(b) { return API.live ? (await API.req('GET', '/admin/businesses/' + encodeURIComponent(b.id) + '/ticket')).image : b.ticket; },
   // action: approve | reject | block | unblock | delete
   async adminBusinessAction(id, action) {
     if (API.live) return API.req('POST', '/admin/businesses/' + encodeURIComponent(id) + '/' + action);
@@ -521,6 +637,7 @@ const API = {
   },
   // Real rejimdə server bankda ödəniş sessiyası yaradır və { paymentUrl } qaytarır (rezerv ödənişi kimi)
   async subscribe(plan) {
+    if (API.live && plan === 'free') return API.req('POST', '/subscription', { plan });
     if (API.live) return API.req('POST', '/subscription', { plan, returnUrl: location.href.split('#')[0] + '#/plans' });
     return { paymentUrl: null, test: true };
   },
@@ -613,7 +730,6 @@ const API = {
     if (API.live) return API.req('POST', '/admin/reviews/' + id + '/feature');
     const f = AZT.get(AZT.K.featured, []); const i = f.indexOf(id); if (i < 0) f.push(id); else f.splice(i, 1); AZT.set(AZT.K.featured, f); return f;
   },
-  adminFeatured() { return AZT.get(AZT.K.featured, []); },
 
   // =================================================================
   // COIN VƏ KOLLEKSİYA: check-in, seriya, nişanlar, mağaza, kuponlar

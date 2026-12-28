@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 
 class ApiError extends Error {
-  constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
+  constructor(status, code, message, details) { super(message || code); this.status = status; this.code = code; this.details = details; }
 }
-const fail = (status, code, message) => { throw new ApiError(status, code, message); };
+const fail = (status, code, message, details) => { throw new ApiError(status, code, message, details); };
 const invalid = message => fail(400, 'VALIDATION', message);
 const notFound = () => fail(404, 'NOT_FOUND', 'Tapılmadı');
 
@@ -42,7 +42,22 @@ function isDate(s) {
   const d = new Date(s + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
-const todayBaku = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+const dayBaku = t => new Date(t + 4 * 3600e3).toISOString().slice(0, 10);
+const todayBaku = () => dayBaku(Date.now());
+const addDays = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+const PHONE = /^\+?[\d\s()-]{9,}$/;
+function phone(v) {
+  const p = str(v, { max: 30, required: true, name: 'Telefon' });
+  return PHONE.test(p) ? p : invalid('Telefon nömrəsi düzgün deyil');
+}
+// Gündəlik iş saatı: "09:00-18:00"; gecəyarısından keçə bilər ("10:00-02:00")
+function hoursRange(v) {
+  const x = str(v, { max: 20 }).replace(/\s/g, '').replace(/[–—]/g, '-');
+  if (x === '24/7') return '00:00-24:00';
+  const m = /^((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.exec(x);
+  if (x && (!m || m[1] === m[2])) invalid('İş saatı düzgün deyil (məs. 09:00-18:00)');
+  return x;
+}
 const lang = v => (['AZ', 'ENG', 'RU'].includes(v) ? v : 'AZ');
 const tri = (v, max = 4000) => {
   const o = v && typeof v === 'object' ? v : { AZ: v };
@@ -55,4 +70,4 @@ function httpUrl(v) {
 }
 const list = (v, max = 30) => (Array.isArray(v) ? v.slice(0, max) : []);
 
-module.exports = { ApiError, fail, invalid, notFound, uid, code, str, safeName, email, password, num, optNum, oneOf, isDate, todayBaku, lang, tri, httpUrl, list };
+module.exports = { ApiError, fail, invalid, notFound, uid, code, str, safeName, email, password, num, optNum, oneOf, isDate, dayBaku, todayBaku, addDays, phone, hoursRange, lang, tri, httpUrl, list };

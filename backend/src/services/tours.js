@@ -1,6 +1,7 @@
 // Tur paketi yaratmaq / dəyişmək (admin və biznes üçün ortaq)
 const db = require('../db');
-const { invalid, notFound, uid, str, num, oneOf, tri, list } = require('../utils');
+const { invalid, notFound, uid, str, num, optNum, oneOf, tri, list, isDate, todayBaku, addDays } = require('../utils');
+const { LASTMINUTE_MAX_DAYS } = require('../rules');
 const { tourObject } = require('./catalog');
 const { storeImage } = require('./images');
 
@@ -9,6 +10,23 @@ const triList = v => {
   const clean = a => list(a, 30).map(x => str(x, { max: 200 })).filter(Boolean);
   return { AZ: clean(o.AZ), ENG: clean(o.ENG), RU: clean(o.RU) };
 };
+const seats = v => { const n = optNum(v, { min: 1, max: 1000, name: 'Yer sayı' }); return n === null ? null : Math.floor(n); };
+// Endirimli tur: bu gündən ən çoxu 3 gün sonra. Tarixi keçmiş endirim turu yadda saxlamağa mane olmur, sadəcə silinir
+function lastMinute(v) {
+  if (!v || !v.percent) return null;
+  const percent = Number(v.percent), today = todayBaku();
+  if (![20, 30, 40, 50].includes(percent)) invalid('Endirim 20, 30, 40 və ya 50% ola bilər');
+  if (!isDate(v.date) || v.date > addDays(today, LASTMINUTE_MAX_DAYS)) invalid(`Endirimli tur tarixi bu gündən ən çoxu ${LASTMINUTE_MAX_DAYS} gün sonra olmalıdır`);
+  if (v.date < today) return null;
+  const left = seats(v.seats);
+  return { date: v.date, percent, ...(left ? { seats: left } : {}) };
+}
+// Mini-təcrübənin öz sahələri var, turun isə endirimi
+function kindFields(t) {
+  if (t.kind !== 'experience') return { lastMinute: lastMinute(t.lastMinute) };
+  return { kind: 'experience', days: 1, durationH: num(t.durationH, { min: 0.5, max: 24, name: 'Müddət (saat)' }), language: str(t.language, { max: 60 }),
+    seats: seats(t.seats), cancel: tri(t.cancel, 300), nature: t.nature === true };
+}
 function sanitize(t) {
   const title = tri(t.title, 200);
   if (!title.AZ) invalid('AZ adı mütləqdir');
@@ -23,6 +41,7 @@ function sanitize(t) {
     program: list(t.program, 60).filter(Array.isArray).map(p => [str(p[0], { max: 40 }), str(p[1], { max: 60 }), str(p[2], { max: 120 })])
       .filter(p => /^[a-z]+_[a-z]+$/.test(p[1]) && /^[\w-]+$/.test(p[2])),
     cover: storeImage(t.cover),
+    ...kindFields(t),
     ...(Array.isArray(t.gallery) ? { gallery: list(t.gallery, 12).map(storeImage).filter(Boolean) } : {})
   };
 }

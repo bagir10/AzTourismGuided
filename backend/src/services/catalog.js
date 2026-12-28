@@ -1,10 +1,18 @@
 // Məkan, biznes və tur məlumatlarının ortaq oxunması
+const fs = require('fs');
+const path = require('path');
+const config = require('../config');
 const db = require('../db');
+const { todayBaku, addDays } = require('../utils');
+const { LASTMINUTE_MAX_DAYS } = require('../rules');
 
 function bizObject(row, { isPublic = false } = {}) {
   if (!row) return null;
   const b = { ...row.data, id: row.id, type: row.type, status: row.status, email: row.email, created: row.created };
-  // ticket: tələbə bileti, yalnız adminə görünür. Sürücünün adı isə elanda göstərilir
+  // Tələbə bileti faylının adı heç vaxt göndərilmir: yalnız olub-olmadığı (admin faylı ayrıca yoldan alır)
+  delete b.ticketFile;
+  if (row.type === 'student') b.ticket = !!row.data.ticketFile;
+  // Sürücünün adı elanda göstərilir
   if (isPublic) { delete b.email; delete b.ticket; if (b.type !== 'transport') delete b.contactName; }
   return b;
 }
@@ -29,6 +37,12 @@ async function publicTours() {
   return tours.filter(t => t.active && (t.owner === 'azturizm' || ok.has(t.owner)));
 }
 
+// Şəkil faylı bu serverdədirmi? Yoxdursa sayt boş yerə 404 almır, "Şəkil tezliklə" kartını göstərir.
+// Sayt başqa yerdən paylanırsa bilmək olmur, ona görə var sayılır.
+function hasImage(src) {
+  if (!config.serveFrontend || !/^(\.\/)?images\//.test(src)) return true;
+  return fs.existsSync(path.join(config.frontendDir, src));
+}
 // { "hotels_susa": [ ... ] }
 async function placesByCategory({ includeHidden = false } = {}) {
   const rows = await db.all(() => {
@@ -36,7 +50,14 @@ async function placesByCategory({ includeHidden = false } = {}) {
     return includeHidden ? q : q.eq('hidden', false);
   });
   const out = {};
-  for (const r of rows) (out[r.cat_key] = out[r.cat_key] || []).push({ ...r.data, id: r.id, ...(r.hidden ? { hidden: true } : {}) });
+  for (const r of rows) {
+    const p = { ...r.data, id: r.id };
+    if (r.hidden) p.hidden = true;
+    if (!hasImage(p.img || `images/${r.id}-1.jpg`)) p.noPhoto = true;
+    // Admin siyahını olduğu kimi görür ki, redaktədə heç nə itməsin
+    if (!includeHidden && Array.isArray(p.gallery)) p.gallery = p.gallery.filter(g => hasImage(String(g)));
+    (out[r.cat_key] = out[r.cat_key] || []).push(p);
+  }
   return out;
 }
 async function findPlace(catKey, id) {
@@ -44,4 +65,11 @@ async function findPlace(catKey, id) {
   return r ? { ...r.data, id: r.id } : null;
 }
 
-module.exports = { bizObject, approvedBusinesses, publicByType, findBusiness, tourObject, findTour, listTours, publicTours, placesByCategory, findPlace };
+// Tur başlamağa ən çoxu 3 gün qalmış endirimdə olan qiymət; endirim yoxdursa null
+function dealOf(t) {
+  const d = t.lastMinute, today = todayBaku();
+  if (!d || !d.percent || d.date < today || d.date > addDays(today, LASTMINUTE_MAX_DAYS)) return null;
+  return { date: d.date, price: Math.round(t.price * (100 - d.percent) / 100) };
+}
+
+module.exports = { dealOf, bizObject, approvedBusinesses, publicByType, findBusiness, tourObject, findTour, listTours, publicTours, placesByCategory, findPlace };

@@ -4,6 +4,7 @@ const U = require('../utils');
 const { notify } = require('./notify');
 const bookings = require('./bookings');
 const { findBusiness } = require('./catalog');
+const plans = require('./plans');
 
 async function list(userId) {
   const rows = await db.all(() => {
@@ -25,6 +26,7 @@ async function pickCompanies(city) {
 async function create(user, d) {
   const today = U.todayBaku();
   if (!U.isDate(d.dateFrom) || !U.isDate(d.dateTo) || d.dateFrom < today || d.dateTo < d.dateFrom) U.invalid('Tarixlər düzgün deyil');
+  const limit = await plans.checkQuota(user.id);
   const c = d.contact || {};
   const city = U.oneOf(d.city, ['susa', 'xankendi', 'both'], 'city');
   const companies = await pickCompanies(city);
@@ -45,6 +47,7 @@ async function create(user, d) {
     offers: []
   };
   await db.run(db.from('trip_requests').insert({ id: r.id, user_id: user.id, created: r.createdAt, data: r }));
+  await plans.confirmQuota(user.id, r.id, limit);
   for (const [i, b] of companies.entries()) {
     await db.run(db.from('businesses').update({ last_assigned: Date.now() + i }).eq('id', b.id));
     await notify(b.email, 'trip.new', { code: r.code, city: r.city, dateFrom: r.dateFrom, people: r.people });

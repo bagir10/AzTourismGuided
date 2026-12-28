@@ -8,7 +8,7 @@ Node.js (Express) + Supabase (PostgreSQL, `@supabase/supabase-js`). **Node 22+**
 cd backend
 npm install
 cp .env.example .env     # PowerShell: copy .env.example .env
-# Supabase SQL Editor-da supabase_schema.sql, supabase_migration_travel_buddy.sql və supabase_migration_today.sql işlədin, .env-ə SUPABASE_URL və SUPABASE_SECRET_KEY yazın
+# Supabase SQL Editor-da supabase_schema.sql, supabase_migration_travel_buddy.sql, supabase_migration_today.sql və supabase_migration_frontend_v2.sql işlədin, .env-ə SUPABASE_URL və SUPABASE_SECRET_KEY yazın
 npm run seed             # ilkin data + admin hesabı (parol konsola yazılır)
 npm start
 ```
@@ -85,6 +85,7 @@ Server Supabase ilə gizli açar vasitəsilə işləyir (RLS-dən keçir). Açar
 Supabase → SQL Editor: əvvəl `supabase_schema.sql`, sonra `supabase_seed.sql`, sonra seed faylının sonundakı admin əmri.
 Yol yoldaşı bölməsi üçün `supabase_migration_travel_buddy.sql` işlədin (sxemdən sonra; mövcud bazaya da təhlükəsiz əlavə olunur).
 "Bu gün" bölməsi üçün eyni qayda ilə `supabase_migration_today.sql` işlədin (`daily_events`, `road_alerts`).
+Xəbərlər, birgə səyahət, abunə, coin, bloq, pop-up və story üçün `supabase_migration_frontend_v2.sql` işlədin (əvvəlkilərdən sonra; təkrar işlətmək təhlükəsizdir). İşlədilənə qədər bu bölmələr boş görünür, yazma əməliyyatları isə `MIGRATION_REQUIRED` (503) qaytarır.
 
 - RLS bütün cədvəllərdə açıqdır. `anon` açarı yalnız görünən məkanları, zonaları, aktiv turları, rəyləri (user_id-siz) və təhlükəsizlik mətnini oxuya bilər.
 - `service_role` açarı və baza parolu yalnız serverdə saxlanılmalıdır.

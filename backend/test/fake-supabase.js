@@ -23,6 +23,7 @@ class Query {
   neq(c, v) { return this.filter(c, '<>', v); }
   lt(c, v) { return this.filter(c, '<', v); }
   gt(c, v) { return this.filter(c, '>', v); }
+  gte(c, v) { return this.filter(c, '>=', v); }
   is(c, v) { if (v !== null) throw new Error('is: yalnız null'); return this.filter(c, 'is null'); }
   in(c, v) { return this.filter(c, 'in', v); }
   order(c, { ascending = true } = {}) { this.orders.push(`${column(c)} ${ascending ? 'asc' : 'desc'}`); return this; }
@@ -80,7 +81,7 @@ module.exports = async function fakeSupabase() {
   const pg = new PGlite();
   await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
   // Miqrasiyalar iki dəfə işlədilir: təkrar işlətmək təhlükəsiz olmalıdır
-  const migrations = ['supabase_migration_travel_buddy.sql', 'supabase_migration_today.sql'];
+  const migrations = ['supabase_migration_travel_buddy.sql', 'supabase_migration_today.sql', 'supabase_migration_frontend_v2.sql'];
   for (const f of ['supabase_schema.sql', ...migrations, ...migrations]) await pg.exec(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
   // Supabase Auth təqlidi: users[token] = Auth istifadəçisi
   const users = {}, deleted = [];

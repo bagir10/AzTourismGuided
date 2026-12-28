@@ -17,7 +17,8 @@
   <div id="login">
     <div class="login-card">
       <h1>Admin panel</h1>
-      <p>AzTourism Guide idarəetmə paneli. Standart parol <b>admin123</b>-dür, ilk girişdən sonra Parametrlər bölməsində dəyişin.</p>
+      <p id="loginHint">AzTourism Guide idarəetmə paneli. Standart parol <b>admin123</b>-dür, ilk girişdən sonra Parametrlər bölməsində dəyişin.</p>
+      <div id="emailRow" style="display:none"><label for="adEmail">E-poçt</label><input type="email" id="adEmail" autocomplete="username" onkeydown="if(event.key==='Enter')adminLogin()"></div>
       <label for="pw">Parol</label>
       <input type="password" id="pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()">
       <div class="err" id="pwErr"></div>
@@ -32,7 +33,7 @@
     <div class="top"><img src="images/logo.png" alt=""><b>AzTourism <span>Admin</span></b><div class="sp"></div><div data-plang></div><a href="index.html" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Sayt</a><a href="#" onclick="adminLogout();return false;"><i class="fa-solid fa-right-from-bracket"></i> Çıxış</a></div>
     <div class="tabs" id="tabs"></div>
     <main>
-      <div class="note warn"><b>Diqqət:</b> server olmadığı üçün burada edilən dəyişikliklər yalnız bu brauzerdə görünür. Hamı üçün daimi etmək istəyirsinizsə, <b>Məkanlar</b> bölməsində <b>data.js yüklə</b> və <b>data-susa.js yüklə</b> düymələri ilə faylları endirib layihədəki köhnə faylların yerinə qoyun.</div>
+      <div class="note warn" id="localWarn"><b>Diqqət:</b> server olmadığı üçün burada edilən dəyişikliklər yalnız bu brauzerdə görünür. Hamı üçün daimi etmək istəyirsinizsə, <b>Məkanlar</b> bölməsində <b>data.js yüklə</b> və <b>data-susa.js yüklə</b> düymələri ilə faylları endirib layihədəki köhnə faylların yerinə qoyun.</div>
 
       <section class="sec" id="s_dash">
         <div class="stats" id="dashStats"></div>
@@ -125,7 +126,7 @@
       </section>
 
       <section class="sec" id="s_settings">
-        <div class="card">
+        <div class="card" id="aiCard">
           <h3>Sİ köməkçi</h3>
           <p style="color:var(--sub);font-size:13px;line-height:1.5;">Google Gemini API açarı yazsanız, Dəstək panelindəki köməkçi Sİ ilə cavab verir. Açar yalnız bu brauzerdə saxlanılır və brauzerdən birbaşa göndərilir, yəni sayta baxan hər kəs onu görə bilər. Bunu yalnız <b>yoxlamaq üçün</b> istifadə edin. Real sayt üçün açarı gizli saxlayan server lazımdır (index.html-də <code>AI_ENDPOINT</code>).</p>
           <div class="grid2">
@@ -184,7 +185,7 @@
         <div><label>TikTok (@ olmadan)</label><input id="eTiktok"></div>
       </div>
       <div class="grid3">
-        <div><label>İş saatları (hər gün, məs. 09:00-18:00)</label><input id="eHours"></div>
+        <div><label>İş saatları (hər gün, məs. 09:00-18:00; günlər fərqlidirsə B.e.-dən Bazara 7 dəyər, vergüllə)</label><input id="eHours"></div>
         <div><label>Enlik (lat)</label><input id="eLat" placeholder="39.7583"></div>
         <div><label>Uzunluq (lng)</label><input id="eLng" placeholder="46.7486"></div>
       </div>
@@ -260,14 +261,31 @@
 
     // ---- Giriş ----
     async function adminLogin() {
+      if (API.live) return serverLogin();
       const h = await AZT.hash(document.getElementById('pw').value);
       const saved = AZT.get(AZT.K.adminPass, null) || await AZT.hash(AZT.DEFAULT_ADMIN_PASS);
       if (h !== saved) { document.getElementById('pwErr').innerText = 'Parol yanlışdır.'; return; }
       sessionStorage.setItem('azt_admin_ok', '1');
       start();
     }
-    function adminLogout() { sessionStorage.removeItem('azt_admin_ok'); location.reload(); }
-    function start() {
+    // Server rejimi: admin rolu olan hesabla real giriş
+    async function serverLogin() {
+      const err = m => { document.getElementById('pwErr').innerText = m; };
+      try {
+        const u = await API.login({ email: document.getElementById('adEmail').value.trim().toLowerCase(), password: document.getElementById('pw').value });
+        if (u.role !== 'admin') { await API.logout(); return err('Bu hesabın admin hüququ yoxdur.'); }
+      } catch (e) { return err(e.message); }
+      err('');
+      start();
+    }
+    async function adminLogout() {
+      if (API.live) await API.logout();
+      sessionStorage.removeItem('azt_admin_ok'); location.reload();
+    }
+    async function start() {
+      if (API.live) {
+        try { await API.loadPlaces({ admin: true }); } catch (e) { document.getElementById('pwErr').innerText = 'Məkanlar yüklənmədi: ' + e.message; return; }
+      }
       document.getElementById('login').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       document.getElementById('tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="tab" data-t="${k}" onclick="showTab('${k}')"><i class="fa-solid ${i}"></i> ${t}</button>`).join('');
@@ -441,8 +459,9 @@
     async function bizAct(id, a) { await API.adminBusinessAction(id, a); renderBiz(); }
     async function showTicket(id) {
       const b = (await API.adminBusinesses()).find(x => x.id === id); if (!b || !b.ticket) return;
+      const image = await API.adminBizTicket(b);
       const w = document.createElement('div'); w.className = 'modal on'; w.onclick = () => w.remove();
-      w.innerHTML = `<div class="modal-box" style="text-align:center"><h2>${esc(b.name)}: tələbə bileti</h2><p style="color:var(--sub);margin:6px 0 12px">Ad, universitet və etibarlılıq tarixini yoxlayın.</p><img src="${b.ticket}" style="max-width:100%;border-radius:12px"><br><br><button class="btn ghost">Bağla</button></div>`;
+      w.innerHTML = `<div class="modal-box" style="text-align:center"><h2>${esc(b.name)}: tələbə bileti</h2><p style="color:var(--sub);margin:6px 0 12px">Ad, universitet və etibarlılıq tarixini yoxlayın.</p><img src="${esc(image)}" style="max-width:100%;border-radius:12px"><br><br><button class="btn ghost">Bağla</button></div>`;
       document.body.appendChild(w);
     }
 
@@ -532,30 +551,25 @@
     }
 
     // ---- Panel ----
-    function allReviews() {
-      const out = [], all = AZT.reviews();
-      Object.keys(all).forEach(k => { const [c, i] = k.split('|'); (all[k] || []).forEach(r => out.push(Object.assign({ cat: c, pid: i, key: k }, r))); });
-      return out.sort((a, b) => b.date - a.date);
-    }
-    function renderDash() {
+    async function renderDash() {
+      const [users, reviews, chats, bookings, businesses, tickets] = await Promise.all([API.adminUsers(), API.adminReviews(), API.adminChats(), API.adminBookings('pending'), API.adminBusinesses(), API.adminTickets()]);
       const places = Object.keys(CATS).reduce((s, k) => s + (categoryData[k] || []).length, 0);
       const hidden = Object.keys(CATS).reduce((s, k) => s + (categoryData[k] || []).filter(x => x.hidden).length, 0);
-      const o = AZT.get(AZT.K.overrides, {}) || {};
-      const stats = [['Məkanlar', places], ['Gizlədilmiş', hidden], ['Dəyişdirilmiş məkan', Object.keys(o.items || {}).length + (o.deleted || []).length], ['İstifadəçilər', AZT.users().length], ['Rəylər', allReviews().length], ['Dəstək söhbətləri', AZT.get(AZT.K.support, []).length], ['Gözləyən rezervlər', (AZT.get(AZT.K.bookings, []) || []).filter(b => b.status === 'pending').length], ['Təsdiq gözləyən bizneslər', AZT.get(AZT.K.businesses, []).filter(b => b.status === 'pending').length], ['Açıq müraciətlər', AZT.get(AZT.K.tickets, []).filter(t => t.status === 'open').length], ['Pro abunəçilər', AZT.users().filter(u => u.plan === 'pro' && (!u.planUntil || u.planUntil > Date.now())).length]];
+      const stats = [['Məkanlar', places], ['Gizlədilmiş', hidden], ['İstifadəçilər', users.length], ['Rəylər', reviews.length], ['Dəstək söhbətləri', chats.length], ['Gözləyən rezervlər', bookings.length], ['Təsdiq gözləyən bizneslər', businesses.filter(b => b.status === 'pending').length], ['Açıq müraciətlər', tickets.filter(t => t.status === 'open').length], ['Pro abunəçilər', users.filter(u => u.plan === 'pro' && (!u.planUntil || u.planUntil > Date.now())).length]];
+      if (!API.live) { const o = API._overrides(); stats.splice(2, 0, ['Dəyişdirilmiş məkan', Object.keys(o.items).length + o.deleted.length]); }
       document.getElementById('dashStats').innerHTML = stats.map(([t, n]) => `<div class="stat"><small>${t}</small><div>${n}</div></div>`).join('');
-      const rv = allReviews().slice(0, 5);
+      const rv = reviews.slice(0, 5);
       document.getElementById('dashReviews').innerHTML = rv.length ? rv.map(r => `<p style="padding:8px 0;border-bottom:1px solid var(--line);"><b>${esc(r.name)}</b> → ${esc(nameOf(r.cat, r.pid))} · ${'★'.repeat(r.rating)}<br><span style="color:var(--sub)">${esc(r.text)}</span></p>`).join('') : '<p class="empty">Hələ rəy yoxdur.</p>';
     }
 
     // ---- Məkanlar ----
-    function overrides() { const o = AZT.get(AZT.K.overrides, null) || {}; o.items = o.items || {}; o.deleted = o.deleted || []; return o; }
     function renderPlaces() {
       const cat = document.getElementById('fCat').value, q = document.getElementById('fQ').value.trim().toLocaleLowerCase('az');
-      const o = overrides();
+      const o = API.live ? { items: {} } : API._overrides();
       const list = (categoryData[cat] || []).filter(it => !q || String(it.name.AZ).toLocaleLowerCase('az').includes(q));
       document.getElementById('placeRows').innerHTML = list.length ? list.map(it => {
         const changed = o.items[cat + '|' + it.id];
-        return `<tr><td><img src="${esc(it.img || 'images/' + it.id + '-1.jpg')}" alt="" onerror="this.style.visibility='hidden'"></td>
+        return `<tr><td>${it.noPhoto ? '' : `<img src="${esc(it.img || 'images/' + it.id + '-1.jpg')}" alt="" onerror="this.style.visibility='hidden'">`}</td>
           <td><b>${esc(it.name.AZ)}</b><br><small style="color:var(--sub)">${esc(it.id)}</small></td>
           <td class="hide-m">${esc((it.phones || []).join(', '))}</td>
           <td>${it.hidden ? '<span class="pill off">Gizli</span>' : '<span class="pill">Aktiv</span>'} ${changed ? '<span class="pill new">Dəyişib</span>' : ''}</td>
@@ -564,31 +578,16 @@
             <button class="btn red sm" onclick="delPlace('${cat}','${it.id}')">Sil</button></div></td></tr>`;
       }).join('') : '<tr><td colspan="5" class="empty">Məkan tapılmadı.</td></tr>';
     }
-    function putItem(cat, it) {
-      const o = overrides(), k = cat + '|' + it.id;
-      o.items[k] = it;
-      o.deleted = o.deleted.filter(x => x !== k);
-      if (!AZT.set(AZT.K.overrides, o)) return false;
-      categoryData[cat] = categoryData[cat] || [];
-      const i = categoryData[cat].findIndex(x => x.id === it.id);
-      if (i >= 0) categoryData[cat][i] = it; else categoryData[cat].push(it);
-      return true;
-    }
-    function removeItem(cat, id) {
-      const o = overrides(), k = cat + '|' + id;
-      delete o.items[k];
-      if (!o.deleted.includes(k)) o.deleted.push(k);
-      AZT.set(AZT.K.overrides, o);
-      categoryData[cat] = (categoryData[cat] || []).filter(x => x.id !== id);
-    }
-    function toggleHide(cat, id) {
+    async function toggleHide(cat, id) {
       const it = Object.assign({}, categoryData[cat].find(x => x.id === id));
-      if (it.hidden) delete it.hidden; else it.hidden = true;
-      putItem(cat, it); renderPlaces();
+      it.hidden = !it.hidden;
+      try { await API.adminSavePlace(cat, it, { cat, id }); } catch (e) { alert('Xəta: ' + e.message); }
+      renderPlaces();
     }
-    function delPlace(cat, id) {
+    async function delPlace(cat, id) {
       if (!confirm('"' + nameOf(cat, id) + '" silinsin? (Gizlətmək də mümkündür.)')) return;
-      removeItem(cat, id); renderPlaces();
+      try { await API.adminDeletePlace(cat, id); } catch (e) { alert('Xəta: ' + e.message); }
+      renderPlaces();
     }
     function resetOverrides() {
       if (!confirm('Admin paneldə edilən bütün məkan dəyişiklikləri silinsin və data.js-dəki vəziyyətə qayıdılsın?')) return;
@@ -611,7 +610,8 @@
     function readImg(inp) {
       const f = inp.files && inp.files[0];
       if (!f) return;
-      if (f.size > 400 * 1024 && !confirm('Şəkil ' + Math.round(f.size / 1024) + ' KB-dır. Brauzer yaddaşı tez dola bilər. Yenə də əlavə edilsin? (Daha yaxşısı: şəkli images/ qovluğuna qoyub yolunu yazmaq.)')) { inp.value = ''; return; }
+      if (API.live && f.size > 4 * 1024 * 1024) { alert('Şəkil 4 MB-dan böyükdür.'); inp.value = ''; return; }
+      if (!API.live && f.size > 400 * 1024 && !confirm('Şəkil ' + Math.round(f.size / 1024) + ' KB-dır. Brauzer yaddaşı tez dola bilər. Yenə də əlavə edilsin? (Daha yaxşısı: şəkli images/ qovluğuna qoyub yolunu yazmaq.)')) { inp.value = ''; return; }
       const r = new FileReader();
       r.onload = () => { document.getElementById('eImg').value = r.result; prevImg(); };
       r.readAsDataURL(f);
@@ -627,7 +627,7 @@
       ['AZ', 'ENG', 'RU'].forEach(l => { set('eName' + l, it && it.name[l]); set('eShort' + l, it && it.short && it.short[l]); set('eDesc' + l, it && it.desc && it.desc[l]); });
       set('eImg', it && it.img); set('eGallery', it && (it.gallery || []).filter(g => !String(g).startsWith('data:')).join('\n'));
       set('ePhones', it && (it.phones || []).join('\n')); set('eInsta', it && it.instagram); set('eTiktok', it && it.tiktok);
-      set('eHours', it && it.hours); set('eLat', it && it.lat); set('eLng', it && it.lng);
+      set('eHours', it && (Array.isArray(it.hours) ? it.hours.join(', ') : it.hours)); set('eLat', it && it.lat); set('eLng', it && it.lng);
       document.getElementById('eHidden').checked = !!(it && it.hidden);
       document.getElementById('eFile').value = '';
       document.getElementById('eErr').innerText = '';
@@ -635,7 +635,7 @@
       document.getElementById('editModal').classList.add('on');
     }
     function closeEdit() { document.getElementById('editModal').classList.remove('on'); }
-    function saveEdit() {
+    async function saveEdit() {
       const err = m => { document.getElementById('eErr').innerText = m; };
       const cat = V('eCat'), id = slug(V('eId'));
       if (!V('eNameAZ')) return err('AZ adı mütləqdir.');
@@ -650,11 +650,10 @@
       const ph = lines('ePhones'); if (ph.length) it.phones = ph;
       if (V('eInsta')) it.instagram = V('eInsta').replace(/^@/, '');
       if (V('eTiktok')) it.tiktok = V('eTiktok').replace(/^@/, '');
-      if (V('eHours')) it.hours = V('eHours');
+      if (V('eHours')) it.hours = V('eHours').includes(',') ? V('eHours').split(',').map(s => s.trim()) : V('eHours');
       if (Number(V('eLat')) && Number(V('eLng'))) { it.lat = Number(V('eLat')); it.lng = Number(V('eLng')); }
       if (document.getElementById('eHidden').checked) it.hidden = true;
-      if (!putItem(cat, it)) return;
-      if (editing && editing.cat !== cat) removeItem(editing.cat, editing.id);
+      try { await API.adminSavePlace(cat, it, editing); } catch (e) { return err('Xəta: ' + e.message); }
       closeEdit();
       document.getElementById('fCat').value = cat;
       renderPlaces();
@@ -680,36 +679,44 @@
     }
 
     // ---- İstifadəçilər ----
-    function renderUsers() {
-      const list = AZT.users();
-      document.getElementById('userRows').innerHTML = list.length ? list.map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td>
+    let usersCache = [];
+    async function renderUsers() {
+      const list = usersCache = await API.adminUsers();
+      document.getElementById('userRows').innerHTML = list.length ? list.map(u => `<tr><td><b>${esc(u.name)}</b>${u.role === 'admin' ? ' <span class="pill new">Admin</span>' : ''}</td><td>${esc(u.email)}</td>
         <td class="hide-m">${dt(u.created)}</td><td class="hide-m">${dt(u.lastLogin)}</td>
         <td>${u.blocked ? '<span class="pill off">Bloklanıb</span>' : '<span class="pill">Aktiv</span>'}</td>
-        <td><div class="acts"><button class="btn ghost sm" onclick="blockUser('${esc(u.email)}')">${u.blocked ? 'Blokdan çıxar' : 'Blokla'}</button>
-        <button class="btn red sm" onclick="delUser('${esc(u.email)}')">Sil</button></div></td></tr>`).join('')
+        <td>${u.role === 'admin' ? '' : `<div class="acts"><button class="btn ghost sm" onclick="blockUser('${esc(u.email)}')">${u.blocked ? 'Blokdan çıxar' : 'Blokla'}</button>
+        <button class="btn red sm" onclick="delUser('${esc(u.email)}')">Sil</button></div>`}</td></tr>`).join('')
         : '<tr><td colspan="6" class="empty">Hələ istifadəçi yoxdur.</td></tr>';
     }
-    function blockUser(email) { const l = AZT.users(); const u = l.find(x => x.email === email); if (u) { u.blocked = !u.blocked; AZT.saveUsers(l); } renderUsers(); }
-    function delUser(email) { if (!confirm(email + ' silinsin?')) return; AZT.saveUsers(AZT.users().filter(x => x.email !== email)); renderUsers(); }
+    async function blockUser(email) {
+      const u = usersCache.find(x => x.email === email);
+      try { await API.adminBlockUser(email, !(u && u.blocked)); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderUsers();
+    }
+    async function delUser(email) {
+      if (!confirm(email + ' silinsin?')) return;
+      try { await API.adminDeleteUser(email); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderUsers();
+    }
 
     // ---- Rəylər ----
-    function renderReviews() {
-      const list = allReviews();
-      const feat = API.adminFeatured();
+    async function renderReviews() {
+      const list = await API.adminReviews();
       document.getElementById('reviewRows').innerHTML = list.length ? list.map(r => `<tr><td>${esc(nameOf(r.cat, r.pid))}</td><td>${esc(r.name)}<br><small style="color:var(--sub)">${esc(r.email)}</small></td>
         <td style="color:#d6962c">${'★'.repeat(r.rating)}</td><td>${esc(r.text)}</td><td class="hide-m">${dt(r.date)}</td>
-        <td><div class="acts"><button class="btn ${feat.includes(r.id) ? '' : 'ghost'} sm" onclick="API.adminToggleFeatured('${esc(r.id)}').then(renderReviews)">${feat.includes(r.id) ? '★ Ana səhifədə' : 'Ana səhifədə göstər'}</button><button class="btn red sm" onclick="delReview('${esc(r.key)}','${esc(r.id)}')">Sil</button></div></td></tr>`).join('')
+        <td><div class="acts"><button class="btn ${r.featured ? '' : 'ghost'} sm" onclick="API.adminToggleFeatured('${esc(r.id)}').then(renderReviews)">${r.featured ? '★ Ana səhifədə' : 'Ana səhifədə göstər'}</button><button class="btn red sm" onclick="delReview('${esc(r.cat)}','${esc(r.pid)}','${esc(r.id)}')">Sil</button></div></td></tr>`).join('')
         : '<tr><td colspan="6" class="empty">Hələ rəy yoxdur.</td></tr>';
     }
-    function delReview(key, id) {
+    async function delReview(cat, pid, id) {
       if (!confirm('Rəy silinsin?')) return;
-      const all = AZT.reviews(); all[key] = (all[key] || []).filter(x => x.id !== id); if (!all[key].length) delete all[key];
-      AZT.set(AZT.K.reviews, all); renderReviews();
+      try { await API.deleteReview(cat, pid, id); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderReviews();
     }
 
     // ---- Dəstək söhbətləri ----
-    function renderSupport() {
-      const log = AZT.get(AZT.K.support, []).slice().reverse().filter(s => s.messages && s.messages.length);
+    async function renderSupport() {
+      const log = (await API.adminChats()).filter(s => s.messages && s.messages.length);
       document.getElementById('supportList').innerHTML = log.length ? log.map((s, i) => {
         const first = (s.messages.find(m => m.role === 'user') || {}).text || '—';
         return `<div style="border-bottom:1px solid var(--line);"><div style="display:flex;gap:12px;align-items:center;padding:12px;cursor:pointer;" onclick="document.getElementById('ch${i}').classList.toggle('on')">
@@ -717,7 +724,11 @@
           <div class="chat" id="ch${i}">${s.messages.map(m => `<p><b>${m.role === 'user' ? 'İstifadəçi' : 'Köməkçi' + (m.src === 'ai' ? ' (Sİ)' : '')}:</b> ${esc(m.text)}</p>`).join('')}</div></div>`;
       }).join('') : '<p class="empty">Hələ söhbət yoxdur.</p>';
     }
-    function clearSupport() { if (confirm('Bütün dəstək söhbətləri silinsin?')) { localStorage.removeItem(AZT.K.support); renderSupport(); } }
+    async function clearSupport() {
+      if (!confirm('Bütün dəstək söhbətləri silinsin?')) return;
+      try { await API.adminClearChats(); } catch (e) { alert('Xəta: ' + e.message); }
+      await renderSupport();
+    }
 
     // ---- Parametrlər ----
     function renderSettings() {
@@ -730,17 +741,37 @@
     }
     async function changePass() {
       const e = m => { document.getElementById('pwChErr').innerText = m; };
+      const old = document.getElementById('pwOld').value;
       const saved = AZT.get(AZT.K.adminPass, null) || await AZT.hash(AZT.DEFAULT_ADMIN_PASS);
-      if (await AZT.hash(document.getElementById('pwOld').value) !== saved) return e('Hazırkı parol yanlışdır.');
+      if (!API.live && await AZT.hash(old) !== saved) return e('Hazırkı parol yanlışdır.');
       const n = document.getElementById('pwNew').value;
       if (n.length < 6) return e('Yeni parol ən azı 6 simvol olmalıdır.');
       if (n !== document.getElementById('pwNew2').value) return e('Yeni parollar eyni deyil.');
-      AZT.set(AZT.K.adminPass, await AZT.hash(n));
+      if (API.live) { try { await API.changePassword(old, n); } catch (x) { return e(x.message); } }
+      else AZT.set(AZT.K.adminPass, await AZT.hash(n));
       ['pwOld', 'pwNew', 'pwNew2'].forEach(id => { document.getElementById(id).value = ''; });
       e(''); alert('Parol dəyişdirildi.');
     }
 
-    API.init().catch(() => {}).then(() => { if (sessionStorage.getItem('azt_admin_ok') === '1') start(); else document.getElementById('pw').focus(); });
+    // Server xətası (məs. baza qaydası) adminə göstərilir; sessiya bitibsə giriş səhifəsinə qayıdır
+    window.addEventListener('unhandledrejection', ev => {
+      const e = ev.reason; if (!API.live || !e || !e.status) return;
+      ev.preventDefault();
+      if (e.status === 401) { localStorage.removeItem(API.TOKEN_KEY); location.reload(); } else alert('Xəta: ' + e.message);
+    });
+    // Server rejimində yalnız brauzer yaddaşına aid hissələr gizlədilir
+    if (API.live) {
+      document.getElementById('emailRow').style.display = '';
+      document.getElementById('loginHint').textContent = 'AzTourism Guide idarəetmə paneli. Admin hesabının e-poçtu və parolu ilə daxil olun.';
+      document.querySelectorAll('#localWarn, #aiCard, #s_places [onclick^="exportData"], #s_places [onclick^="resetOverrides"]').forEach(el => { el.style.display = 'none'; });
+    }
+    API.init().catch(() => {}).then(async () => {
+      if (API.live) {
+        const me = await API.me(); // saytda artıq admin kimi daxil olunubsa, təkrar parol istənmir
+        if (me && me.role === 'admin') return start();
+      } else if (sessionStorage.getItem('azt_admin_ok') === '1') return start();
+      document.getElementById(API.live ? 'adEmail' : 'pw').focus();
+    });
   </script>
 </body>
 </html>

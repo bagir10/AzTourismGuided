@@ -8,7 +8,11 @@ const tours = require('../services/tours');
 const trips = require('../services/trips');
 const buddies = require('../services/buddies');
 const today = require('../services/today');
-const { storeImage } = require('../services/images');
+const { storeImage, readPrivate, removePrivate } = require('../services/images');
+const content = require('../services/content');
+const groups = require('../services/groups');
+const plans = require('../services/plans');
+const rewards = require('../services/rewards');
 const { notify } = require('../services/notify');
 const { removeOAuth } = require('../services/oauth');
 
@@ -25,6 +29,11 @@ router.post('/bookings/:id/:action', async (req, res) => {
 
 // ---- Bizneslər ----
 router.get('/businesses', async (req, res) => res.json((await newest('businesses')).map(r => bizObject(r))));
+// Tələbə bileti: { image: dataURL }
+router.get('/businesses/:id/ticket', async (req, res) => {
+  const b = (await findBusiness(req.params.id)) || U.notFound();
+  res.json({ image: (b.data.ticketFile && readPrivate(b.data.ticketFile)) || U.notFound() });
+});
 router.post('/businesses/:id/:action', async (req, res) => {
   const { id, action } = req.params;
   U.oneOf(action, ['approve', 'reject', 'block', 'unblock', 'delete'], 'action');
@@ -32,6 +41,7 @@ router.post('/businesses/:id/:action', async (req, res) => {
   if (action === 'delete') {
     // Turlar və sessiyalar foreign key ilə birlikdə silinir
     await db.run(db.from('businesses').delete().eq('id', id));
+    removePrivate(b.data.ticketFile);
   } else {
     const status = { approve: 'approved', reject: 'rejected', block: 'blocked', unblock: 'approved' }[action];
     await db.run(db.from('businesses').update({ status }).eq('id', id));
@@ -53,6 +63,23 @@ router.get('/trip-requests', async (req, res) => res.json(await trips.all()));
 // ---- Yol yoldaşı elanları (moderasiya) ----
 router.get('/buddies', async (req, res) => res.json(await buddies.adminList()));
 router.delete('/buddies/:id', async (req, res) => { await buddies.adminRemove(req.params.id); res.json({}); });
+
+// ---- Məzmun: /admin/news, /admin/blog, /admin/popups, /admin/stories ----
+content.kinds.forEach(kind => {
+  router.get('/' + kind, async (req, res) => res.json(await content.list(kind)));
+  router.post('/' + kind, async (req, res) => res.status(201).json(await content.create(kind, req.body || {})));
+  router.put(`/${kind}/:id`, async (req, res) => res.json(await content.update(kind, req.params.id, req.body || {})));
+  router.delete(`/${kind}/:id`, async (req, res) => { await content.remove(kind, req.params.id); res.json({}); });
+});
+
+// ---- Birgə səyahətlər ----
+router.get('/group-trips', async (req, res) => res.json(await groups.adminList()));
+router.delete('/group-trips/:id', async (req, res) => { await groups.remove(req.params.id); res.json({}); });
+
+// ---- Coin sistemi ----
+router.get('/checkins', async (req, res) => res.json(await rewards.adminCheckins()));
+router.post('/checkins/:id/revoke', async (req, res) => res.json(await rewards.revoke(req.params.id)));
+router.get('/coupons', async (req, res) => res.json(await rewards.adminCoupons()));
 
 // ---- "Bu gün": tədbirlər (/events) və yol xəbərləri (/road-alerts) ----
 today.kinds.forEach(kind => {
@@ -83,7 +110,13 @@ router.delete('/support', async (req, res) => { await db.run(db.from('chats').de
 router.get('/reviews', async (req, res) => {
   const [reviews, users] = await Promise.all([newest('reviews'), newest('users', 'created', 'id,email')]);
   const mail = new Map(users.map(u => [u.id, u.email]));
-  res.json(reviews.map(r => ({ id: r.id, cat: r.cat_key, pid: r.place_id, name: r.name, email: mail.get(r.user_id) || '', rating: r.rating, text: r.text, date: r.created })));
+  res.json(reviews.map(r => ({ id: r.id, cat: r.cat_key, pid: r.place_id, name: r.name, email: mail.get(r.user_id) || '', rating: r.rating, text: r.text, date: r.created, featured: !!r.featured })));
+});
+// Ana səhifədə göstər / göstərmə
+router.post('/reviews/:id/feature', async (req, res) => {
+  const r = (await db.one(db.from('reviews').select('*').eq('id', req.params.id))) || U.notFound();
+  await db.run(db.from('reviews').update({ featured: !r.featured }).eq('id', r.id));
+  res.json({ id: r.id, featured: !r.featured });
 });
 
 // ---- Zonalar (yalnız rəsmi mənbə ilə) ----
@@ -114,9 +147,10 @@ router.put('/zones/:id', async (req, res) => {
 router.delete('/zones/:id', async (req, res) => { await db.run(db.from('zones').delete().eq('id', req.params.id)); res.json({}); });
 
 // ---- Məkanlar ----
-// İş saatı: 7 sətir (B.e. → Bazar), "09:00-18:00" və ya "" (bağlı). Hamısı boşdursa null (qeyd olunmayıb)
+// İş saatı: hər gün eynidirsə mətn ("09:00-18:00"), yoxsa 7 sətir (B.e. → Bazar), "" = bağlı. Boşdursa null (qeyd olunmayıb)
 function hours(v) {
   if (v === undefined || v === null) return null;
+  if (typeof v === 'string') return U.hoursRange(v) || null;
   if (!Array.isArray(v) || v.length !== 7) U.invalid('İş saatı: 7 gün olmalıdır');
   const week = v.map(x => U.str(x, { max: 11 }));
   week.filter(Boolean).forEach(x => {
@@ -169,8 +203,8 @@ router.delete('/places/:id', async (req, res) => {
 
 // ---- İstifadəçilər, SOS, abunəçilər ----
 router.get('/users', async (req, res) => {
-  const users = await newest('users', 'created', 'name,email,phone,role,blocked,created,last_login');
-  res.json(users.map(({ last_login, ...u }) => ({ ...u, lastLogin: last_login })));
+  const [users, active] = await Promise.all([newest('users', 'created', 'id,name,email,phone,role,blocked,created,last_login'), plans.allActive()]);
+  res.json(users.map(({ id, last_login, ...u }) => ({ ...u, lastLogin: last_login, plan: 'free', ...active.get(id) })));
 });
 // :id istifadəçi id-si və ya e-poçtu ola bilər
 async function userByKey(key) {

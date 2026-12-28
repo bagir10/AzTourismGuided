@@ -280,8 +280,10 @@ function handlePaymentReturn() {
   const q = new URLSearchParams(location.search);
   const st = q.get('payment');
   if (!st) return;
-  history.replaceState(null, '', location.pathname + '#/account/bookings');
   const d = T(), ok = st === 'success';
+  // Abunə paketinin ödənişindən qayıdış: ?payment=success&plan=pro
+  if (q.get('plan')) { history.replaceState(null, '', location.pathname + '#/plans'); router(); alert(ok ? d.pl_done : d.pay_fail); return; }
+  history.replaceState(null, '', location.pathname + '#/account/bookings');
   openMyBookings(`<div class="pay-banner ${ok ? 'ok' : 'bad'}"><i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${esc(ok ? d.pay_ok : d.pay_fail)}</div>`);
 }
 

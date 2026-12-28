@@ -1,6 +1,6 @@
 const db = require('../db');
-const { fail, invalid, notFound, uid, code, str, safeName, num, oneOf, isDate, todayBaku, lang, email } = require('../utils');
-const { findPlace, findTour, findBusiness } = require('./catalog');
+const { fail, invalid, notFound, uid, code, str, safeName, num, oneOf, isDate, todayBaku, addDays, lang, email } = require('../utils');
+const { findPlace, findTour, findBusiness, dealOf } = require('./catalog');
 const { notify } = require('./notify');
 
 const BOOK_TYPE = { restaurants: 'restaurant', hotels: 'hotel', guesthouses: 'hotel', beauty: 'beauty' };
@@ -32,13 +32,20 @@ function newBooking(user, extra) {
 }
 
 // Klientin göndərdiyi ad, sahib və qiymətə etibar edilmir: hər şey bazadan götürülür
-async function resolvePlace(p) {
+async function resolvePlace(p, date, guests) {
   const catKey = str(p && p.catKey, { max: 60, required: true, name: 'place.catKey' });
   const id = str(p && p.id, { max: 120, required: true, name: 'place.id' });
-  if (catKey === 'tours') {
-    const t = await findTour(id);
-    if (!t || !t.active) invalid('Tur tapılmadı');
-    const place = { catKey, id, name: t.title.AZ, type: 'tour', unitPrice: t.price };
+  if (catKey === 'companions') {
+    const b = await findBusiness(id);
+    if (!b || b.type !== 'student' || b.status !== 'approved') invalid('Yol yoldaşı tapılmadı');
+    return { catKey, id, name: b.data.name, type: 'companion', bizId: b.id };
+  }
+  if (catKey === 'tours' || catKey === 'experiences') {
+    const t = await findTour(id), isExp = catKey === 'experiences';
+    if (!t || !t.active || (t.kind === 'experience') !== isExp) invalid(isExp ? 'Təcrübə tapılmadı' : 'Tur tapılmadı');
+    const deal = isExp ? null : dealOf(t);
+    const place = { catKey, id, name: t.title.AZ, type: isExp ? 'experience' : 'tour', unitPrice: deal && deal.date === date ? deal.price : t.price };
+    if (isExp && t.seats && guests > t.seats) invalid(`Ən çox ${t.seats} nəfər`);
     if (t.owner !== 'azturizm') {
       const owner = await findBusiness(t.owner);
       if (!owner || owner.status !== 'approved') invalid('Tur hazırda əlçatan deyil');
@@ -71,21 +78,27 @@ async function createBookings(user, body) {
 
   const made = [];
   for (const it of items) {
-    const place = await resolvePlace(it && it.place);
-    if (!isDate(it.date) || it.date < today) invalid('Tarix keçmişdə ola bilməz');
-    let dateTo = '', time = '', roomType = '';
+    if (!it || !isDate(it.date) || it.date < today) invalid('Tarix keçmişdə ola bilməz');
+    const guests = Math.floor(num(it.guests, { min: 1, max: 100, name: 'Qonaq sayı' }));
+    const place = await resolvePlace(it.place, it.date, guests);
+    let dateTo = '', time = '', roomType = '', days = null;
+    if (place.unitPrice !== undefined) place.estAmount = place.unitPrice * guests;
     if (place.type === 'hotel') {
       if (!isDate(it.dateTo) || it.dateTo <= it.date) invalid('Çıxış tarixi girişdən sonra olmalıdır');
       dateTo = it.dateTo;
       roomType = oneOf(it.roomType || 'standard', ['standard', 'double', 'family', 'suite'], 'roomType');
+    } else if (place.type === 'companion') {
+      days = Math.floor(num(it.days || 1, { min: 1, max: 14, name: 'Gün sayı' }));
+      if (days > 1) dateTo = addDays(it.date, days - 1);
     } else if (place.type !== 'tour') {
       time = str(it.time, { max: 5 });
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid('Saat seçin');
     }
     made.push(newBooking(user, {
-      tripId, place, date: it.date, time, dateTo, guests: Math.floor(num(it.guests, { min: 1, max: 100, name: 'Qonaq sayı' })), roomType,
+      tripId, place, date: it.date, time, dateTo, days, guests, roomType,
       service: str(it.service, { max: 200 }), note: str(it.note, { max: 1000 }), contact, lang: lang(body.lang),
-      payment: { method, amount: null, currency: 'AZN', status: 'unpaid', paidAt: null, ref: null },
+      // Kep tələbə: sayt ödəniş götürmür, turist özü bəxşiş verir
+      payment: { method: place.type === 'companion' ? 'tip' : method, amount: null, currency: 'AZN', status: 'unpaid', paidAt: null, ref: null },
       venueMessage: ''
     }));
   }
@@ -108,7 +121,7 @@ async function act(row, action, data = {}) {
     need(['pending']);
     const amount = data.amount === '' || data.amount == null ? null : num(data.amount, { min: 0, max: 100000, name: 'Məbləğ' });
     if (b.payment.method === 'online' && !amount) invalid('Onlayn ödəniş üçün məbləğ yazılmalıdır');
-    b.status = 'confirmed'; b.payment.amount = amount || null; b.venueMessage = str(data.message, { max: 1000 });
+    b.status = 'confirmed'; b.payment.amount = b.payment.method === 'tip' ? null : amount || null; b.venueMessage = str(data.message, { max: 1000 });
   } else if (action === 'reject') {
     need(['pending']);
     b.status = 'rejected'; b.venueMessage = str(data.message, { max: 1000 });
