@@ -1,10 +1,10 @@
 // =====================================================================
-// AzTurizm Guide — BACKEND QATI
+// AzTourism Guide — BACKEND QATI
 // Sayt və admin panel serverlə YALNIZ bu fayl vasitəsilə danışır.
 //
 // API_BASE boşdursa: test rejimi. Hər şey brauzerdə (localStorage) saxlanılır,
 //   ödəniş simulyasiya olunur, real pul çıxılmır.
-// API_BASE doludursa: bütün sorğular həmin serverə gedir (bax backend/README.md).
+// API_BASE doludursa: bütün sorğular həmin serverə gedir (bax BACKEND-TAPSIRIQ.md).
 //
 // Yükləmə sırası: data.js, data-susa.js, js/store.js, js/demo-data.js, js/api.js
 // =====================================================================
@@ -18,7 +18,7 @@ const API = {
   async req(method, path, body) {
     const headers = { 'Accept': 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const tok = localStorage.getItem(path.startsWith('/biz/') ? API.BIZ_TOKEN_KEY : API.TOKEN_KEY); // biznes paneli öz tokeni ilə
+    const tok = localStorage.getItem(API.TOKEN_KEY);
     if (tok) headers['Authorization'] = 'Bearer ' + tok;
     const r = await fetch(API_BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     let data = null;
@@ -54,12 +54,6 @@ const API = {
     u.lastLogin = Date.now(); AZT.saveUsers(list); AZT.set(AZT.K.session, email);
     return API._pub(u);
   },
-  // Google girişi: Supabase tokeni sayt tokeninə dəyişdirilir (yalnız server rejimi)
-  async oauthLogin(accessToken) {
-    const d = await API.req('POST', '/auth/oauth', { accessToken });
-    localStorage.setItem(API.TOKEN_KEY, d.token);
-    return d.user;
-  },
   async logout() {
     if (API.live) { try { await API.req('POST', '/auth/logout'); } catch (e) {} localStorage.removeItem(API.TOKEN_KEY); return; }
     localStorage.removeItem(AZT.K.session);
@@ -71,7 +65,7 @@ const API = {
   async deleteAccount() {
     if (API.live) { await API.req('DELETE', '/auth/me'); localStorage.removeItem(API.TOKEN_KEY); return; }
     const u = AZT.currentUser();
-    if (u) { AZT.saveUsers(AZT.users().filter(x => x.email !== u.email)); API._buddyDropUser(u.email); }
+    if (u) AZT.saveUsers(AZT.users().filter(x => x.email !== u.email));
     localStorage.removeItem(AZT.K.session);
   },
   _pub(u) { return { name: u.name, email: u.email, phone: u.phone || '' }; },
@@ -95,9 +89,9 @@ const API = {
         id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         code: 'AZT-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
         tripId, userEmail: u.email, createdAt: Date.now(), updatedAt: Date.now(), status: 'pending',
-        place: it.place, date: it.date || '', time: it.time || '', dateTo: it.dateTo || '', guests: Number(it.guests) || 1,
+        place: it.place, date: it.date || '', time: it.time || '', dateTo: it.dateTo || (it.days > 1 ? (() => { const x = new Date(it.date + 'T12:00:00'); x.setDate(x.getDate() + it.days - 1); return x.toISOString().slice(0, 10); })() : ''), days: it.days || null, guests: Number(it.guests) || 1,
         roomType: it.roomType || '', service: it.service || '', note: it.note || '', contact, lang: lang || 'AZ',
-        payment: { method: paymentMethod, amount: null, currency: 'AZN', status: 'unpaid', paidAt: null, ref: null },
+        payment: { method: it.place && it.place.type === 'companion' ? 'tip' : paymentMethod, amount: null, currency: 'AZN', status: 'unpaid', paidAt: null, ref: null },
         venueMessage: ''
       };
       all.push(b); return b;
@@ -163,148 +157,19 @@ const API = {
   },
 
   // =================================================================
-  // MƏKANLAR
-  // Server rejimində categoryData serverdən doldurulur (data.js istifadə olunmur).
-  // Test rejimində data.js + admin dəyişiklikləri (localStorage) işləyir.
-  // =================================================================
-  async loadPlaces({ admin } = {}) {
-    if (!API.live) return;
-    Object.keys(categoryData).forEach(k => delete categoryData[k]);
-    Object.assign(categoryData, await API.req('GET', admin ? '/admin/places' : '/places'));
-  },
-  // prev: redaktə olunan məkanın əvvəlki yeri { cat, id }, yeni məkanda null
-  async adminSavePlace(cat, item, prev) {
-    if (API.live) {
-      const body = Object.assign({ phones: [], instagram: '', tiktok: '', hidden: false, hours: null }, item);
-      const url = p => '/admin/places/' + encodeURIComponent(p.id) + '?cat=' + encodeURIComponent(p.cat);
-      if (prev && prev.cat === cat) await API.req('PUT', url(prev), body);
-      else {
-        await API.req('POST', '/admin/places', Object.assign(body, { catKey: cat }));
-        if (prev) await API.req('DELETE', url(prev));
-      }
-      return API.loadPlaces({ admin: true });
-    }
-    const o = API._overrides(), k = cat + '|' + item.id;
-    o.items[k] = item;
-    o.deleted = o.deleted.filter(x => x !== k);
-    if (!AZT.set(AZT.K.overrides, o)) API.fail('STORAGE_FULL');
-    categoryData[cat] = categoryData[cat] || [];
-    const i = categoryData[cat].findIndex(x => x.id === item.id);
-    if (i >= 0) categoryData[cat][i] = item; else categoryData[cat].push(item);
-    if (prev && prev.cat !== cat) await API.adminDeletePlace(prev.cat, prev.id);
-  },
-  async adminDeletePlace(cat, id) {
-    if (API.live) {
-      await API.req('DELETE', '/admin/places/' + encodeURIComponent(id) + '?cat=' + encodeURIComponent(cat));
-      return API.loadPlaces({ admin: true });
-    }
-    const o = API._overrides(), k = cat + '|' + id;
-    delete o.items[k];
-    if (!o.deleted.includes(k)) o.deleted.push(k);
-    AZT.set(AZT.K.overrides, o);
-    categoryData[cat] = (categoryData[cat] || []).filter(x => x.id !== id);
-  },
-  _overrides() { const o = AZT.get(AZT.K.overrides, null) || {}; o.items = o.items || {}; o.deleted = o.deleted || []; return o; },
-
-  // =================================================================
-  // RƏYLƏR
-  // =================================================================
-  _ratings: {},
-  async loadRatings() { if (API.live) API._ratings = await API.req('GET', '/reviews/summary'); },
-  // Kartlar sinxron çəkildiyi üçün reytinq əvvəlcədən yüklənmiş keşdən oxunur
-  ratingOf(cat, id) { return API.live ? API._ratings[cat + '|' + id] || null : AZT.ratingOf(cat, id); },
-  _reviewsUrl(cat, id) { return '/places/' + encodeURIComponent(id) + '/reviews?cat=' + encodeURIComponent(cat); },
-  async reviews(cat, id) {
-    if (API.live) return API.req('GET', API._reviewsUrl(cat, id));
-    const me = AZT.currentUser();
-    return AZT.reviewsFor(cat, id).map(r => Object.assign({ mine: !!me && me.email === r.email }, r)).sort((a, b) => b.date - a.date);
-  },
-  async addReview(cat, id, { rating, text }) {
-    if (API.live) { await API.req('POST', API._reviewsUrl(cat, id), { rating, text }); return API.loadRatings(); }
-    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
-    const all = AZT.reviews(), k = cat + '|' + id;
-    (all[k] = all[k] || []).push({ id: 'r' + Date.now().toString(36), name: me.name, email: me.email, rating, text: text.slice(0, 1000), date: Date.now() });
-    AZT.set(AZT.K.reviews, all);
-  },
-  async deleteReview(cat, id, reviewId) {
-    if (API.live) { await API.req('DELETE', '/reviews/' + encodeURIComponent(reviewId)); return API.loadRatings(); }
-    const all = AZT.reviews(), k = cat + '|' + id;
-    all[k] = (all[k] || []).filter(x => x.id !== reviewId);
-    if (!all[k].length) delete all[k];
-    AZT.set(AZT.K.reviews, all);
-  },
-  async adminReviews() {
-    if (API.live) return API.req('GET', '/admin/reviews');
-    const out = [], all = AZT.reviews();
-    Object.keys(all).forEach(k => { const [cat, pid] = k.split('|'); (all[k] || []).forEach(r => out.push(Object.assign({ cat, pid }, r))); });
-    return out.sort((a, b) => b.date - a.date);
-  },
-
-  // =================================================================
-  // Sİ SÖHBƏT JURNALI
-  // =================================================================
-  _chatQueue: Promise.resolve(),
-  // Mesajlar ardıcıl göndərilir ki, serverdə sıra pozulmasın; jurnal xətası söhbəti dayandırmır
-  logChat(chatId, msg) {
-    if (API.live) {
-      API._chatQueue = API._chatQueue.then(() => API.req('POST', '/support/messages', { chatId, role: msg.role, text: msg.text.slice(0, 3000), src: msg.src })).catch(() => {});
-      return;
-    }
-    const log = AZT.get(AZT.K.support, []);
-    let s = log.find(x => x.id === chatId);
-    if (!s) { const me = AZT.currentUser(); s = { id: chatId, user: me ? me.email : null, started: Date.now(), messages: [] }; log.push(s); }
-    s.messages.push(msg);
-    AZT.set(AZT.K.support, log.slice(-200));
-  },
-  async adminChats() {
-    if (API.live) return API.req('GET', '/admin/support');
-    return AZT.get(AZT.K.support, []).slice().reverse();
-  },
-  async adminClearChats() {
-    if (API.live) return API.req('DELETE', '/admin/support');
-    localStorage.removeItem(AZT.K.support);
-  },
-
-  // =================================================================
-  // İSTİFADƏÇİLƏR (admin)
-  // =================================================================
-  async adminUsers() {
-    if (API.live) return API.req('GET', '/admin/users');
-    return AZT.users();
-  },
-  async adminBlockUser(email, blocked) {
-    if (API.live) return API.req('POST', '/admin/users/' + encodeURIComponent(email) + '/block', { blocked });
-    const list = AZT.users(), u = list.find(x => x.email === email);
-    if (u) { u.blocked = blocked; AZT.saveUsers(list); }
-  },
-  async adminDeleteUser(email) {
-    if (API.live) return API.req('DELETE', '/admin/users/' + encodeURIComponent(email));
-    AZT.saveUsers(AZT.users().filter(x => x.email !== email)); API._buddyDropUser(email);
-  },
-
-  // =================================================================
   // BAŞLANĞIC (test rejimində demo datanı bir dəfə yazır)
   // =================================================================
   async init() {
-    // Rəsmi zonalar (zones-data.js): versiya artanda yenilənir, admin əlavə etdiyi zonalar saxlanılır
-    if (!API.live && typeof OFFICIAL_ZONES !== 'undefined' && AZT.get('azt_zones_v', 0) < ZONES_VERSION) {
-      const ids = new Set(OFFICIAL_ZONES.map(z => z.id));
-      AZT.set(AZT.K.zones, OFFICIAL_ZONES.concat(AZT.get(AZT.K.zones, []).filter(z => !ids.has(z.id))));
-      AZT.set('azt_zones_v', ZONES_VERSION);
-    }
-    if (!API.live && typeof DEMO !== 'undefined' && !AZT.get(AZT.K.buddyPosts, null)) {
-      const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-      AZT.set(AZT.K.buddyPosts, DEMO.buddies.map(({ inDays, ...p }, i) => Object.assign({ status: 'open', demo: true, budgetAmount: null, phone: '', createdAt: Date.now() - i, dateFrom: day(inDays) }, p)));
-    }
-    if (!API.live && typeof DEMO !== 'undefined') API._seedToday();
     if (API.live || AZT.get(AZT.K.seeded, false) || typeof DEMO === 'undefined') return;
     const ph = await AZT.hash('demo123');
     const biz = AZT.get(AZT.K.businesses, []);
-    DEMO.businesses.forEach(b => { if (!biz.some(x => x.id === b.id)) biz.push(Object.assign({ status: 'approved', created: Date.now(), passHash: ph, demo: true, services: [], gallery: [], cover: '', address: '', lat: null, lng: null }, b)); });
+    DEMO.businesses.forEach(b => { const ex = biz.find(x => x.id === b.id); if (ex && b.hours && !ex.hours) ex.hours = b.hours; if (!ex) biz.push(Object.assign({ status: 'approved', created: Date.now(), passHash: ph, demo: true, services: [], gallery: [], cover: '', address: '', lat: null, lng: null }, b)); });
     AZT.set(AZT.K.businesses, biz);
     const tours = AZT.get(AZT.K.tours, []);
-    DEMO.tours.forEach(t => { if (!tours.some(x => x.id === t.id)) tours.push(Object.assign({ active: true, demo: true, created: Date.now() }, t)); });
+    DEMO.tours.concat(DEMO.experiences || []).forEach(t => { const i = tours.findIndex(x => x.id === t.id); const o = Object.assign({ active: true, demo: true, created: Date.now() }, t); if (i < 0) tours.push(o); else if (tours[i].demo) tours[i] = Object.assign(tours[i], { lastMinute: t.lastMinute }); });
     AZT.set(AZT.K.tours, tours);
+    if (!AZT.get(AZT.K.popups, null)) AZT.set(AZT.K.popups, DEMO.popups || []);
+    const news = AZT.get(AZT.K.news, []); (DEMO.news || []).forEach(n => { if (!news.some(x => x.id === n.id)) news.push(Object.assign({ createdAt: Date.now(), updatedAt: Date.now(), expiresAt: Date.now() + 7 * 864e5 }, n)); }); AZT.set(AZT.K.news, news);
     AZT.set(AZT.K.seeded, true);
   },
 
@@ -345,7 +210,7 @@ const API = {
   // status: pending (admin baxır) → approved (saytda görünür) | rejected | blocked
   // =================================================================
   BIZ_TOKEN_KEY: 'azt_biz_token',
-  _pubBiz(b) { const o = Object.assign({}, b); delete o.passHash; return o; },
+  _pubBiz(b) { const o = Object.assign({}, b); delete o.passHash; delete o.qrToken; return o; },
   async publicBusinesses() {
     if (API.live) return API.req('GET', '/businesses');
     return AZT.get(AZT.K.businesses, []).filter(b => b.status === 'approved').map(API._pubBiz);
@@ -356,6 +221,8 @@ const API = {
     const list = AZT.get(AZT.K.businesses, []);
     if (list.some(b => b.email === data.email)) API.fail('EMAIL_EXISTS');
     const b = { id: 'biz-' + Date.now().toString(36), type: data.type, name: data.name, city: data.city, email: data.email, phone: data.phone, contactName: data.contactName || '',
+      university: data.university || '', faculty: data.faculty || '', course: data.course || '', languages: data.languages || [], ticket: data.ticket || '',
+      vehicle: data.vehicle || '', seats: Number(data.seats) || null, whatsapp: data.whatsapp || '', route: data.route || { AZ: '', ENG: '', RU: '' },
       passHash: await AZT.hash(data.password), status: 'pending', created: Date.now(), desc: { AZ: '', ENG: '', RU: '' }, services: [], gallery: [], cover: '', address: '', instagram: '', website: '', lat: null, lng: null };
     list.push(b); AZT.set(AZT.K.businesses, list); localStorage.setItem(AZT.K.bizSession, b.id);
     return API._pubBiz(b);
@@ -383,7 +250,7 @@ const API = {
     if (API.live) return API.req('PATCH', '/biz/me', patch);
     const list = AZT.get(AZT.K.businesses, []), id = localStorage.getItem(AZT.K.bizSession), b = list.find(x => x.id === id);
     if (!b) API.fail('UNAUTHORIZED');
-    ['name', 'city', 'phone', 'address', 'instagram', 'website', 'desc', 'cover', 'gallery', 'services', 'lat', 'lng', 'contactName'].forEach(k => { if (patch[k] !== undefined) b[k] = patch[k]; });
+    ['name', 'city', 'phone', 'address', 'instagram', 'website', 'desc', 'cover', 'gallery', 'services', 'lat', 'lng', 'contactName', 'hours', 'university', 'faculty', 'course', 'languages', 'ticket', 'acceptsCoupons', 'vehicle', 'seats', 'whatsapp', 'route'].forEach(k => { if (patch[k] !== undefined) b[k] = patch[k]; });
     if (!AZT.set(AZT.K.businesses, list)) API.fail('STORAGE_FULL');
     return API._pubBiz(b);
   },
@@ -446,6 +313,7 @@ const API = {
     if (API.live) return API.req('POST', '/trip-requests', data);
     await API.wait(500);
     const u = AZT.currentUser(); if (!u) API.fail('UNAUTHORIZED');
+    const q = await API.requestQuota(); if (q.limit !== null && q.used >= q.limit) API.fail('LIMIT');
     // Test rejimi: təsdiqlənmiş tur şirkətlərindən 3-nü seçir (server bunu öz qaydası ilə edəcək: reytinq, şəhər, növbə)
     const cos = AZT.get(AZT.K.businesses, []).filter(b => b.status === 'approved' && (b.type === 'tour' || b.type === 'operator'));
     const sorted = cos.sort((a, b) => (a.city === data.city ? -1 : 0) - (b.city === data.city ? -1 : 0)).slice(0, 3);
@@ -530,7 +398,7 @@ const API = {
     if (API.live) return API.req('GET', '/biz/bookings');
     const id = localStorage.getItem(AZT.K.bizSession);
     const tourIds = new Set(AZT.get(AZT.K.tours, []).filter(t => t.owner === id).map(t => t.id));
-    return AZT.get(AZT.K.bookings, []).filter(b => b.place.bizId === id || b.place.id === id || (b.place.catKey === 'tours' && tourIds.has(b.place.id))).sort((a, b) => b.createdAt - a.createdAt);
+    return AZT.get(AZT.K.bookings, []).filter(b => b.place.bizId === id || b.place.id === id || ((b.place.catKey === 'tours' || b.place.catKey === 'experiences') && tourIds.has(b.place.id))).sort((a, b) => b.createdAt - a.createdAt);
   },
   async bizBookingAction(id, action, data) {
     if (API.live) return API.req('POST', '/biz/bookings/' + encodeURIComponent(id) + '/' + action, data || {});
@@ -567,181 +435,288 @@ const API = {
   },
 
   // =================================================================
-  // TƏHLÜKƏLİ / QADAĞAN ZONALAR (yalnız admin doldurur; rəsmi mənbəyə əsaslanmalıdır)
-  // zone: { id, level: danger|restricted|caution, title{AZ,ENG,RU}, area, desc{...}, source, lat, lng }
+  // «BU GÜN»: tədbirlər və yol xəbərləri (admin yazır; vaxtı keçən özü silinir)
+  // news: { id, kind: event|road, city, title{}, desc{}, place, price, startAt, expiresAt, source, createdAt, updatedAt }
   // =================================================================
-  async publicZones() {
-    if (API.live) return API.req('GET', '/zones');
-    return AZT.get(AZT.K.zones, []);
+  async publicNews(city) {
+    if (API.live) return API.req('GET', '/news?city=' + encodeURIComponent(city));
+    const now = Date.now(), all = AZT.get(AZT.K.news, []);
+    const alive = all.filter(n => !n.expiresAt || n.expiresAt > now);
+    if (alive.length !== all.length) AZT.set(AZT.K.news, alive);
+    return alive.filter(n => n.city === city || n.city === 'both').sort((a, b) => (a.startAt || a.createdAt) - (b.startAt || b.createdAt));
   },
-  async adminSaveZone(z) {
-    if (API.live) return API.req(z.id ? 'PUT' : 'POST', '/admin/zones' + (z.id ? '/' + encodeURIComponent(z.id) : ''), z);
-    const all = AZT.get(AZT.K.zones, []);
-    let x = z.id && all.find(a => a.id === z.id);
-    if (!x) { x = { id: z.id || 'z' + Date.now().toString(36) }; all.push(x); }
-    Object.assign(x, z, { id: x.id }); AZT.set(AZT.K.zones, all); return x;
+  async adminNews() { if (API.live) return API.req('GET', '/admin/news'); return AZT.get(AZT.K.news, []).sort((a, b) => b.updatedAt - a.updatedAt); },
+  async adminSaveNews(n) {
+    if (API.live) return API.req(n.id ? 'PUT' : 'POST', '/admin/news' + (n.id ? '/' + encodeURIComponent(n.id) : ''), n);
+    const all = AZT.get(AZT.K.news, []); let x = n.id && all.find(a => a.id === n.id);
+    if (!x) { x = { id: 'n' + Date.now().toString(36), createdAt: Date.now() }; all.push(x); }
+    Object.assign(x, n, { id: x.id, updatedAt: Date.now() }); AZT.set(AZT.K.news, all); return x;
   },
-  async adminDeleteZone(id) {
-    if (API.live) return API.req('DELETE', '/admin/zones/' + encodeURIComponent(id));
-    AZT.set(AZT.K.zones, AZT.get(AZT.K.zones, []).filter(z => z.id !== id)); return {};
+  async adminDeleteNews(id) { if (API.live) return API.req('DELETE', '/admin/news/' + encodeURIComponent(id)); AZT.set(AZT.K.news, AZT.get(AZT.K.news, []).filter(n => n.id !== id)); return {}; },
+
+  // =================================================================
+  // TƏLƏBƏ YOL YOLDAŞLARI (biznes növü: student; tələbə bileti ilə yoxlanılır)
+  // =================================================================
+  async publicCompanions() {
+    if (API.live) return API.req('GET', '/companions');
+    return AZT.get(AZT.K.businesses, []).filter(b => b.type === 'student' && b.status === 'approved').map(b => { const o = API._pubBiz(b); delete o.ticket; return o; });
   },
 
   // =================================================================
-  // "BU GÜN": tədbirlər və yol xəbərləri (server qaydaları: backend/src/services/today.js)
-  // kind: 'events' | 'road-alerts'. Vaxtlar ISO formatındadır.
-  // event: { id, city, type, title{}, startsAt, venue, price, source, expiresAt, updatedAt }
-  // alert: { id, city, type, title{}, desc{}, source, expiresAt, updatedAt }
+  // BİRGƏ SƏYAHƏT (insanlar özləri təşkil edir; sayt profilləri təsdiqləmir)
+  // trip: { id, ownerEmail, ownerName, city, dateFrom, dateTo, max, estCost, note, members:[{email,name,phone}], status: open|full|cancelled }
+  // Telefonlar yalnız qrup üzvlərinə göstərilir.
   // =================================================================
-  async today() {
-    if (API.live) return API.req('GET', '/today');
-    const active = kind => API._todayList(kind).filter(x => Date.parse(x.expiresAt) > Date.now());
-    return { events: active('events'), alerts: active('road-alerts') };
+  async groupTrips() {
+    if (API.live) return API.req('GET', '/group-trips');
+    const today = new Date().toISOString().slice(0, 10), me = AZT.currentUser();
+    return AZT.get(AZT.K.groups, []).filter(g => g.status !== 'cancelled' && g.dateTo >= today).map(g => {
+      const member = me && g.members.some(m => m.email === me.email);
+      return Object.assign({}, g, { members: g.members.map(m => ({ name: m.name, email: member ? m.email : null, phone: member ? m.phone : null })), isMember: !!member, isOwner: !!(me && g.ownerEmail === me.email) });
+    }).sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
   },
-  async adminToday(kind) {
-    return API.live ? API.req('GET', '/admin/' + kind) : API._todayList(kind);
+  async createGroupTrip(t) {
+    if (API.live) return API.req('POST', '/group-trips', t);
+    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
+    const g = Object.assign({}, t, { id: 'g' + Date.now().toString(36), ownerEmail: me.email, ownerName: me.name, status: 'open', createdAt: Date.now(),
+      members: [{ email: me.email, name: me.name, phone: t.phone || me.phone || '' }] });
+    delete g.phone;
+    const all = AZT.get(AZT.K.groups, []); all.push(g); AZT.set(AZT.K.groups, all); return g;
   },
-  async adminSaveToday(kind, item) {
-    if (API.live) return API.req(item.id ? 'PUT' : 'POST', '/admin/' + kind + (item.id ? '/' + encodeURIComponent(item.id) : ''), item);
-    const all = API._todayList(kind), now = new Date().toISOString();
-    let x = item.id && all.find(a => a.id === item.id);
-    if (!x) { x = { id: (kind === 'events' ? 'ev' : 'ra') + Date.now().toString(36), createdAt: now }; all.push(x); }
-    Object.assign(x, item, { id: x.id, updatedAt: now, demo: false });
-    if (!AZT.set(API._todayKey(kind), all)) API.fail('STORAGE_FULL');
-    return x;
-  },
-  async adminDeleteToday(kind, id) {
-    if (API.live) return API.req('DELETE', '/admin/' + kind + '/' + encodeURIComponent(id));
-    AZT.set(API._todayKey(kind), API._todayList(kind).filter(x => x.id !== id)); return {};
-  },
-  async adminCleanToday(kind) {
-    if (API.live) return API.req('DELETE', '/admin/' + kind + '/expired');
-    const all = API._todayList(kind), left = all.filter(x => Date.parse(x.expiresAt) > Date.now());
-    AZT.set(API._todayKey(kind), left); return { deleted: all.length - left.length };
-  },
-  _todayKey: kind => (kind === 'events' ? AZT.K.events : AZT.K.roadAlerts),
-  _todayList(kind) {
-    const by = kind === 'events' ? (a, b) => a.startsAt.localeCompare(b.startsAt) : (a, b) => b.updatedAt.localeCompare(a.updatedAt);
-    return AZT.get(API._todayKey(kind), []).sort(by);
-  },
-  // Demo yazılar bir dəfə əlavə olunur; admin silməyibsə, vaxtı keçəndə tarixləri yenilənir
-  _seedToday() {
-    const now = Date.now(), H = 3600e3, iso = t => new Date(t).toISOString();
-    const dates = d => {
-      if (d.hours) return { expiresAt: iso(now + d.hours * H) };
-      const at = (hm, plus) => Date.parse(iso(now + 4 * H).slice(0, 10) + 'T' + hm + ':00+04:00') + plus;
-      const plus = at(d.to, 0) > now ? 0 : 24 * H; // bugünkü artıq bitibsə, sabaha
-      return { startsAt: iso(at(d.from, plus)), expiresAt: iso(at(d.to, plus)) };
-    };
-    [['events', DEMO.events], ['road-alerts', DEMO.roadAlerts]].forEach(([kind, demo]) => {
-      const fresh = d => { const { from, to, hours, ...item } = d; return Object.assign(item, dates(d), { demo: true, createdAt: iso(now), updatedAt: iso(now) }); };
-      const saved = AZT.get(API._todayKey(kind), null);
-      const list = saved ? saved.map(x => { const d = x.demo && Date.parse(x.expiresAt) <= now && demo.find(y => y.id === x.id); return d ? fresh(d) : x; }) : demo.map(fresh);
-      AZT.set(API._todayKey(kind), list);
+  async joinGroupTrip(id, phone) {
+    if (API.live) return API.req('POST', '/group-trips/' + encodeURIComponent(id) + '/join', { phone, acceptedDisclaimer: true });
+    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
+    return API._patchGroup(id, g => {
+      if (g.members.some(m => m.email === me.email)) return;
+      if (g.status !== 'open' || g.members.length >= g.max) API.fail('FULL');
+      g.members.push({ email: me.email, name: me.name, phone: phone || me.phone || '', joinedAt: Date.now() });
+      if (g.members.length >= g.max) g.status = 'full';
     });
+  },
+  async leaveGroupTrip(id) {
+    if (API.live) return API.req('POST', '/group-trips/' + encodeURIComponent(id) + '/leave');
+    const me = AZT.currentUser();
+    return API._patchGroup(id, g => {
+      if (g.ownerEmail === me.email) { g.status = 'cancelled'; return; }
+      g.members = g.members.filter(m => m.email !== me.email); if (g.members.length < g.max && g.status === 'full') g.status = 'open';
+    });
+  },
+  async adminGroupTrips() { if (API.live) return API.req('GET', '/admin/group-trips'); return AZT.get(AZT.K.groups, []).sort((a, b) => b.createdAt - a.createdAt); },
+  async adminDeleteGroupTrip(id) { if (API.live) return API.req('DELETE', '/admin/group-trips/' + encodeURIComponent(id)); AZT.set(AZT.K.groups, AZT.get(AZT.K.groups, []).filter(g => g.id !== id)); return {}; },
+  _patchGroup(id, fn) { const all = AZT.get(AZT.K.groups, []), g = all.find(x => x.id === id); if (!g) API.fail('NOT_FOUND'); fn(g); AZT.set(AZT.K.groups, all); return g; },
+
+  // =================================================================
+  // ABUNƏ PAKETLƏRİ: free | plus | pro (qiymətlər və limitlər js/config.js → PLANS)
+  // =================================================================
+  async mySubscription() {
+    if (API.live) return API.req('GET', '/subscription');
+    const me = AZT.currentUser(); if (!me) return { plan: 'free' };
+    const active = me.plan && me.plan !== 'free' && (!me.planUntil || me.planUntil > Date.now());
+    return { plan: active ? me.plan : 'free', until: active ? me.planUntil : null };
+  },
+  // Real rejimdə server bankda ödəniş sessiyası yaradır və { paymentUrl } qaytarır (rezerv ödənişi kimi)
+  async subscribe(plan) {
+    if (API.live) return API.req('POST', '/subscription', { plan, returnUrl: location.href.split('#')[0] + '#/plans' });
+    return { paymentUrl: null, test: true };
+  },
+  async _testSubscribe(plan) {
+    const list = AZT.users(), me = AZT.currentUser(), u = me && list.find(x => x.email === me.email); if (!u) API.fail('UNAUTHORIZED');
+    u.plan = plan; u.planSince = Date.now(); u.planUntil = plan === 'free' ? null : Date.now() + 30 * 864e5; AZT.saveUsers(list); return API.mySubscription();
+  },
+  async requestQuota() {
+    if (API.live) return API.req('GET', '/trip-requests/quota');
+    const me = AZT.currentUser(); if (!me) return { used: 0, limit: PLANS.free.requestsPerWeek };
+    const sub = await API.mySubscription(), limit = (PLANS[sub.plan] || PLANS.free).requestsPerWeek;
+    const used = AZT.get(AZT.K.requests, []).filter(r => r.userEmail === me.email && r.createdAt > Date.now() - 7 * 864e5).length;
+    return { used, limit, plan: sub.plan };
+  },
+
+
+
+  // =================================================================
+  // NƏQLİYYAT: 8 nəfərlik Vitalar (biznes tipi "transport")
+  // =================================================================
+  async publicTransport() {
+    if (API.live) return API.req('GET', '/transport');
+    return AZT.get(AZT.K.businesses, []).filter(b => b.type === 'transport' && b.status === 'approved').map(API._pubBiz);
   },
 
   // =================================================================
-  // YOL YOLDAŞI (server qaydaları: backend/src/services/buddies.js)
-  // post.status: open | closed. request.status: pending → accepted | declined
-  // contact yalnız qəbul olunmuş müraciətdə qayıdır.
+  // BLOQ (məqalələri komanda özü yazır)
+  // post: { id, slug, title{AZ,ENG,RU}, excerpt{}, body{}, cover, author, date, tags[], published }
   // =================================================================
-  async buddies() {
-    if (API.live) return API.req('GET', '/buddies');
-    const me = AZT.currentUser(), { posts, reqs, view, past } = API._buddyDb();
-    return posts.filter(p => p.status === 'open' && !past(p) && !(AZT.findUser(p.userEmail) || {}).blocked).map(p => {
-      const my = me && reqs.find(r => r.postId === p.id && r.userEmail === me.email);
-      return Object.assign(view(p), { mine: !!me && p.userEmail === me.email, myRequest: my ? my.status : null });
-    });
+  async publicBlog() {
+    if (API.live) return API.req('GET', '/blog');
+    return AZT.get(AZT.K.blog, []).filter(p => p.published).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   },
-  async myBuddies() {
-    if (API.live) return API.req('GET', '/buddies/mine');
-    const me = API._buddyMe(), { posts, reqs, view, past, contact } = API._buddyDb();
-    return {
-      posts: posts.filter(p => p.userEmail === me.email).map(p => Object.assign(view(p), { past: past(p), requests: reqs.filter(r => r.postId === p.id)
-        .map(r => ({ id: r.id, name: r.name, message: r.message, status: r.status, createdAt: r.createdAt, contact: r.status === 'accepted' ? contact(r) : null })) })),
-      requests: reqs.filter(r => r.userEmail === me.email).map(r => {
-        const p = posts.find(x => x.id === r.postId);
-        return p && { id: r.id, message: r.message, status: r.status, createdAt: r.createdAt, post: view(p), contact: r.status === 'accepted' ? contact(p) : null };
-      }).filter(Boolean)
-    };
+  async adminBlog() { if (API.live) return API.req('GET', '/admin/blog'); return AZT.get(AZT.K.blog, []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')); },
+  async adminSaveBlog(p) {
+    if (API.live) return API.req(p.id ? 'PUT' : 'POST', '/admin/blog' + (p.id ? '/' + p.id : ''), p);
+    const all = AZT.get(AZT.K.blog, []);
+    const slug = (p.slug || (p.title && (p.title.ENG || p.title.AZ)) || 'post').toLowerCase().replace(/[əƏ]/g, 'e').replace(/[ıİ]/g, 'i').replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u').replace(/[şŞ]/g, 's').replace(/[çÇ]/g, 'c').replace(/[ğĞ]/g, 'g').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'post';
+    let x = p.id ? all.find(y => y.id === p.id) : null;
+    if (!x) { x = { id: 'bl-' + Date.now().toString(36), created: Date.now() }; all.push(x); }
+    Object.assign(x, p, { id: x.id, slug: all.some(y => y !== x && y.slug === slug) ? slug + '-' + x.id.slice(-4) : slug, updated: Date.now() });
+    AZT.set(AZT.K.blog, all); return x;
   },
-  async createBuddy(data) {
-    if (API.live) return API.req('POST', '/buddies', data);
-    await API.wait();
-    const me = API._buddyMe(), { posts, past } = API._buddyDb();
-    API._buddyText(data.note, data.fromCity);
-    if (posts.filter(p => p.userEmail === me.email && p.status === 'open' && !past(p)).length >= 5) API.fail('TOO_MANY');
-    const p = Object.assign({}, data, { id: 'bp' + Date.now().toString(36), userEmail: me.email, name: me.name, status: 'open', createdAt: Date.now() });
-    AZT.set(AZT.K.buddyPosts, [p].concat(posts)); return p;
+  async adminDeleteBlog(id) { if (API.live) return API.req('DELETE', '/admin/blog/' + id); AZT.set(AZT.K.blog, AZT.get(AZT.K.blog, []).filter(p => p.id !== id)); },
+
+  // =================================================================
+  // POP-UP KAMPANİYALAR
+  // popup: { id, title{}, text{}, btn{}, link, image, active, start, end, every: 'day'|'session'|'once' }
+  // =================================================================
+  async publicPopup() {
+    if (API.live) return API.req('GET', '/popup');
+    const now = Date.now();
+    return AZT.get(AZT.K.popups, []).find(p => p.active && (!p.start || p.start <= now) && (!p.end || p.end >= now)) || null;
   },
-  async setBuddyStatus(id, status) {
-    if (API.live) return API.req('PATCH', '/buddies/' + encodeURIComponent(id), { status });
-    const { posts, own } = API._buddyDb(); own(id).status = status; AZT.set(AZT.K.buddyPosts, posts);
+  async adminPopups() { if (API.live) return API.req('GET', '/admin/popups'); return AZT.get(AZT.K.popups, []); },
+  async adminSavePopup(p) {
+    if (API.live) return API.req(p.id ? 'PUT' : 'POST', '/admin/popups' + (p.id ? '/' + p.id : ''), p);
+    const all = AZT.get(AZT.K.popups, []); let x = p.id ? all.find(y => y.id === p.id) : null;
+    if (!x) { x = { id: 'pp-' + Date.now().toString(36) }; all.push(x); }
+    Object.assign(x, p, { id: x.id }); if (x.active) all.forEach(y => { if (y !== x) y.active = false; }); // eyni anda bir kampaniya
+    AZT.set(AZT.K.popups, all); return x;
   },
-  async deleteBuddy(id) {
-    if (API.live) return API.req('DELETE', '/buddies/' + encodeURIComponent(id));
-    API._buddyDb().own(id); API._buddyDrop(p => p.id === id);
+  async adminDeletePopup(id) { if (API.live) return API.req('DELETE', '/admin/popups/' + id); AZT.set(AZT.K.popups, AZT.get(AZT.K.popups, []).filter(p => p.id !== id)); },
+
+  // =================================================================
+  // STORY-LƏR (admin əlavə edir; turlar/endirimlər avtomatik əlavə olunur)
+  // story: { id, group: 'deals'|'our'|'partners'|'exp'|'transport'|'custom', title{}, media, mediaType: 'image'|'video', link, active, order }
+  // =================================================================
+  async publicStories() { if (API.live) return API.req('GET', '/stories'); return AZT.get(AZT.K.stories, []).filter(s => s.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0)); },
+  async adminStories() { if (API.live) return API.req('GET', '/admin/stories'); return AZT.get(AZT.K.stories, []); },
+  async adminSaveStory(s) {
+    if (API.live) return API.req(s.id ? 'PUT' : 'POST', '/admin/stories' + (s.id ? '/' + s.id : ''), s);
+    const all = AZT.get(AZT.K.stories, []); let x = s.id ? all.find(y => y.id === s.id) : null;
+    if (!x) { x = { id: 'st-' + Date.now().toString(36), created: Date.now() }; all.push(x); }
+    Object.assign(x, s, { id: x.id }); AZT.set(AZT.K.stories, all); return x;
   },
-  async joinBuddy(id, { message, phone }) {
-    if (API.live) return API.req('POST', '/buddies/' + encodeURIComponent(id) + '/requests', { message, phone });
-    await API.wait();
-    const me = API._buddyMe(), { posts, reqs, joinable } = API._buddyDb(), p = posts.find(x => x.id === id);
-    if (!p) API.fail('NOT_FOUND');
-    if (p.userEmail === me.email) API.fail('OWN_POST');
-    API._buddyText(message); joinable(p);
-    if (reqs.some(r => r.postId === id && r.userEmail === me.email)) API.fail('ALREADY');
-    AZT.set(AZT.K.buddyReqs, [{ id: 'br' + Date.now().toString(36), postId: id, userEmail: me.email, name: me.name, message, phone, status: 'pending', createdAt: Date.now() }].concat(reqs));
+  async adminDeleteStory(id) { if (API.live) return API.req('DELETE', '/admin/stories/' + id); AZT.set(AZT.K.stories, AZT.get(AZT.K.stories, []).filter(s => s.id !== id)); },
+
+  // =================================================================
+  // RƏY KARUSELİ: yalnız real istifadəçi rəyləri. Admin seçir; seçilməyibsə 4–5 ulduzlu rəylər
+  // =================================================================
+  async testimonials() {
+    if (API.live) return API.req('GET', '/testimonials');
+    const all = AZT.reviews(), feat = AZT.get(AZT.K.featured, []), out = [];
+    Object.entries(all).forEach(([key, list]) => (list || []).forEach(r => out.push(Object.assign({ key }, r))));
+    const chosen = feat.length ? out.filter(r => feat.includes(r.id)) : out.filter(r => r.rating >= 4 && String(r.text || '').trim().length >= 20);
+    return chosen.sort((a, b) => b.rating - a.rating || b.date - a.date).slice(0, 12);
   },
-  async answerBuddy(reqId, action) {
-    if (API.live) return API.req('POST', '/buddies/requests/' + encodeURIComponent(reqId) + '/' + action);
-    const { reqs, own, joinable } = API._buddyDb(), r = reqs.find(x => x.id === reqId); if (!r) API.fail('NOT_FOUND');
-    const p = own(r.postId);
-    if (r.status !== 'pending') API.fail('NOT_PENDING');
-    if (action === 'accept') joinable(p);
-    r.status = action === 'accept' ? 'accepted' : 'declined'; AZT.set(AZT.K.buddyReqs, reqs);
+  async adminToggleFeatured(id) {
+    if (API.live) return API.req('POST', '/admin/reviews/' + id + '/feature');
+    const f = AZT.get(AZT.K.featured, []); const i = f.indexOf(id); if (i < 0) f.push(id); else f.splice(i, 1); AZT.set(AZT.K.featured, f); return f;
   },
-  async withdrawBuddy(reqId) {
-    if (API.live) return API.req('DELETE', '/buddies/requests/' + encodeURIComponent(reqId));
-    const me = API._buddyMe();
-    AZT.set(AZT.K.buddyReqs, AZT.get(AZT.K.buddyReqs, []).filter(r => !(r.id === reqId && r.userEmail === me.email && r.status !== 'declined')));
+  adminFeatured() { return AZT.get(AZT.K.featured, []); },
+
+  // =================================================================
+  // COIN VƏ KOLLEKSİYA: check-in, seriya, nişanlar, mağaza, kuponlar
+  // Real rejimdə BÜTÜN yoxlamalar serverdə aparılır (koordinatı server öz bazasından götürür).
+  // =================================================================
+  _dist(a, b) { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); },
+  _day(t) { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+  _bizPlaceKey(b) { const m = { hotel: 'hotels', guesthouse: 'guesthouses', restaurant: 'restaurants' }; return m[b.type] ? m[b.type] + '_' + b.city + '|' + b.id : 'biz|' + b.id; },
+  // data: { placeKey, placeName, placeLat, placeLng, lat, lng, accuracy, method: 'gps'|'photo'|'qr'|'test', photoTakenAt, bizId, token }
+  async checkIn(data) {
+    if (API.live) return API.req('POST', '/checkins', data);
+    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
+    const now = Date.now(), today = API._day(now);
+    let key = data.placeKey, name = data.placeName, target = (data.placeLat && data.placeLng) ? { lat: data.placeLat, lng: data.placeLng } : null, bizId = null;
+    if (data.method === 'qr') {
+      const b = AZT.get(AZT.K.businesses, []).find(x => x.id === data.bizId && x.status === 'approved');
+      if (!b || !b.qrToken || b.qrToken !== data.token) API.fail('BAD_QR');
+      key = API._bizPlaceKey(b); name = b.name; bizId = b.id; target = b.lat && b.lng ? { lat: b.lat, lng: b.lng } : null;
+    }
+    const all = AZT.get(AZT.K.checkins, []), mine = all.filter(c => c.email === me.email && !c.revoked);
+    if (mine.some(c => c.placeKey === key && API._day(c.at) === today)) API.fail('ALREADY_TODAY');
+    if (mine.filter(c => API._day(c.at) === today).length >= REWARDS.dailyLimit) API.fail('DAILY_LIMIT');
+    let dist = null;
+    if (data.method !== 'test') {
+      if (data.method === 'photo' && (!data.photoTakenAt || now - data.photoTakenAt > REWARDS.photoMaxAgeMin * 60000)) API.fail('OLD_PHOTO');
+      if (target) {
+        if (!(data.lat && data.lng)) API.fail('NO_GPS');
+        if (data.accuracy > REWARDS.maxAccuracyM) API.fail('GPS_WEAK');
+        dist = Math.round(API._dist(target, data));
+        if (dist > REWARDS.radiusM + Math.min(data.accuracy || 0, 50)) { const e = new Error('TOO_FAR'); e.code = 'TOO_FAR'; e.dist = dist; throw e; }
+      } else if (data.method !== 'qr') API.fail('NO_COORDS'); // koordinatı olmayan məkanda yalnız QR ilə
+      const last = mine.filter(c => c.lat && c.lng).sort((a, b) => b.at - a.at)[0];
+      if (last && data.lat && data.lng) { const h = (now - last.at) / 36e5, km = API._dist(last, data) / 1000; if (h > 0 && km > 2 && km / h > REWARDS.maxSpeedKmh) API.fail('TOO_FAST'); }
+    }
+    // Bonus: ardıcıl gün seriyası və ya bir gündə N fərqli məkan → 2x
+    const days = new Set(mine.map(c => API._day(c.at))); days.add(today);
+    let streak = 0; for (let t = now; days.has(API._day(t)); t -= 864e5) streak++;
+    const placesToday = new Set(mine.filter(c => API._day(c.at) === today).map(c => c.placeKey)).size + 1;
+    const firstToday = !mine.some(c => API._day(c.at) === today);
+    const streakBonus = firstToday && streak > 1 && streak % REWARDS.streakDays === 0, placeBonus = placesToday === REWARDS.placesPerDay;
+    const coins = REWARDS.checkinCoins * (streakBonus || placeBonus ? 2 : 1);
+    const c = { id: 'ci-' + now.toString(36), email: me.email, userName: me.name, placeKey: key, placeName: name, bizId, at: now, method: data.method,
+      lat: data.lat || null, lng: data.lng || null, accuracy: data.accuracy || null, dist, coins, bonus: streakBonus ? 'streak' : placeBonus ? 'places' : null };
+    all.push(c); AZT.set(AZT.K.checkins, all);
+    API._addCoins(me.email, coins, 'checkin', name);
+    const before = API._badgesOf(me.email, mine), after = API._badgesOf(me.email, mine.concat([c]));
+    return { checkin: c, coins, bonus: c.bonus, streak, newBadges: after.filter(x => !before.includes(x)) };
   },
-  async adminBuddies() {
-    if (API.live) return API.req('GET', '/admin/buddies');
-    const { posts, reqs, view, past } = API._buddyDb();
-    return posts.map(p => Object.assign(view(p), { author: { name: p.name, email: p.userEmail }, past: past(p), requestCount: reqs.filter(r => r.postId === p.id).length }));
+  _addCoins(email, amount, reason, note) { const l = AZT.get(AZT.K.coins, []); l.push({ id: 'cn-' + Date.now().toString(36) + l.length, email, amount, reason, note: note || '', at: Date.now() }); AZT.set(AZT.K.coins, l); },
+  _badgesOf(email, checkins) {
+    const keys = new Set(checkins.map(c => c.placeKey)), out = [];
+    REWARD_BADGES.forEach(b => { if (b.places && b.places.some(k => keys.has(k))) out.push(b.id); });
+    const days = [...new Set(checkins.map(c => API._day(c.at)))].sort();
+    let best = 0, run = 0, prev = null; days.forEach(d => { run = prev && (new Date(d) - new Date(prev)) === 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
+    if (best >= REWARDS.streakDays) out.push('xaribulbul');
+    if (checkins.length >= 10 || AZT.get(AZT.K.coins, []).some(x => x.email === email && x.reason === 'shop:b-at')) out.push('at');
+    return out;
   },
-  async adminDeleteBuddy(id) {
-    if (API.live) return API.req('DELETE', '/admin/buddies/' + encodeURIComponent(id));
-    API._buddyDrop(p => p.id === id);
+  async myRewards() {
+    if (API.live) return API.req('GET', '/rewards');
+    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
+    const checkins = AZT.get(AZT.K.checkins, []).filter(c => c.email === me.email && !c.revoked).sort((a, b) => b.at - a.at);
+    const ledger = AZT.get(AZT.K.coins, []).filter(x => x.email === me.email).sort((a, b) => b.at - a.at);
+    const days = new Set(checkins.map(c => API._day(c.at)));
+    let streak = 0; for (let t = Date.now() - (days.has(API._day(Date.now())) ? 0 : 864e5); days.has(API._day(t)); t -= 864e5) streak++;
+    const today = API._day(Date.now());
+    return { balance: ledger.reduce((s, x) => s + x.amount, 0), ledger, checkins, streak, placesToday: new Set(checkins.filter(c => API._day(c.at) === today).map(c => c.placeKey)).size,
+      badges: API._badgesOf(me.email, checkins), coupons: AZT.get(AZT.K.coupons, []).filter(x => x.email === me.email).sort((a, b) => b.createdAt - a.createdAt) };
   },
-  // ---- Test rejiminin köməkçiləri ----
-  _buddyMe() { return AZT.currentUser() || API.fail('UNAUTHORIZED'); },
-  _buddyDb() {
-    const posts = AZT.get(AZT.K.buddyPosts, []), reqs = AZT.get(AZT.K.buddyReqs, []);
-    const past = p => p.dateFrom < new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
-    const taken = p => reqs.filter(r => r.postId === p.id && r.status === 'accepted').length;
-    return {
-      posts, reqs, past,
-      view: p => { const { userEmail, phone, name, ...open } = p; return Object.assign(open, { author: { name }, taken: taken(p) }); },
-      contact: x => ({ name: x.name, email: x.userEmail, phone: x.phone || (AZT.findUser(x.userEmail) || {}).phone || '' }),
-      own: id => { const me = API._buddyMe(); return posts.find(p => p.id === id && p.userEmail === me.email) || API.fail('NOT_FOUND'); },
-      joinable: p => { if (p.status !== 'open' || past(p)) API.fail('NOT_OPEN'); if (taken(p) >= p.people) API.fail('FULL'); }
-    };
+  async redeem(itemId) {
+    if (API.live) return API.req('POST', '/rewards/redeem', { itemId });
+    const me = AZT.currentUser(); if (!me) API.fail('UNAUTHORIZED');
+    const it = REWARD_SHOP.find(x => x.id === itemId); if (!it || it.available === false) API.fail('NOT_AVAILABLE');
+    const r = await API.myRewards();
+    if (r.balance < it.cost) API.fail('NOT_ENOUGH');
+    if (it.kind === 'badge' && r.badges.includes(it.badge)) API.fail('HAVE_IT');
+    API._addCoins(me.email, -it.cost, 'shop:' + it.id, it.name.AZ);
+    if (it.kind === 'coupon') {
+      const rnd = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+      const cp = { code: 'AZT-' + rnd() + '-' + rnd(), email: me.email, userName: me.name, itemId: it.id, scope: it.scope, percent: it.percent, createdAt: Date.now(), expiresAt: Date.now() + REWARDS.couponDays * 864e5, usedAt: null, usedBy: null };
+      const l = AZT.get(AZT.K.coupons, []); l.push(cp); AZT.set(AZT.K.coupons, l); return { coupon: cp };
+    }
+    return { ok: true };
   },
-  _buddyText(...texts) {
-    texts.forEach(t => {
-      const s = String(t).replace(/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b|\b20\d{2}-\d{2}-\d{2}\b/g, ' | ');
-      if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(s) || /\d(?:[\s().+-]*\d){8,}/.test(s)) API.fail('CONTACT_IN_TEXT');
-    });
+  // Biznes: check-in QR kodu və kupon yoxlama
+  async bizQr(regenerate) {
+    if (API.live) return API.req('POST', '/biz/qr', { regenerate: !!regenerate });
+    const list = AZT.get(AZT.K.businesses, []), b = list.find(x => x.id === localStorage.getItem(AZT.K.bizSession)); if (!b) API.fail('UNAUTHORIZED');
+    if (!b.qrToken || regenerate) { b.qrToken = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6); AZT.set(AZT.K.businesses, list); }
+    return { bizId: b.id, token: b.qrToken };
   },
-  _buddyDrop(match) {
-    const posts = AZT.get(AZT.K.buddyPosts, []), gone = new Set(posts.filter(match).map(p => p.id));
-    AZT.set(AZT.K.buddyPosts, posts.filter(p => !gone.has(p.id)));
-    AZT.set(AZT.K.buddyReqs, AZT.get(AZT.K.buddyReqs, []).filter(r => !gone.has(r.postId)));
+  async bizCheckCoupon(code, use) {
+    if (API.live) return API.req('POST', '/biz/coupons/' + (use ? 'use' : 'check'), { code });
+    const b = AZT.get(AZT.K.businesses, []).find(x => x.id === localStorage.getItem(AZT.K.bizSession)); if (!b) API.fail('UNAUTHORIZED');
+    const l = AZT.get(AZT.K.coupons, []), cp = l.find(x => x.code === String(code || '').trim().toUpperCase());
+    if (!cp) API.fail('NOT_FOUND');
+    const scopeOk = cp.scope === 'restaurant' ? b.type === 'restaurant' : ['hotel', 'guesthouse'].includes(b.type);
+    const state = cp.usedAt ? 'used' : cp.expiresAt < Date.now() ? 'expired' : !scopeOk ? 'scope' : 'valid';
+    if (use && state === 'valid') { cp.usedAt = Date.now(); cp.usedBy = b.id; cp.usedByName = b.name; AZT.set(AZT.K.coupons, l); return { coupon: cp, state: 'used_now' }; }
+    return { coupon: cp, state };
   },
-  _buddyDropUser(email) {
-    API._buddyDrop(p => p.userEmail === email);
-    AZT.set(AZT.K.buddyReqs, AZT.get(AZT.K.buddyReqs, []).filter(r => r.userEmail !== email));
+  async adminCheckins() { if (API.live) return API.req('GET', '/admin/checkins'); return AZT.get(AZT.K.checkins, []).slice().sort((a, b) => b.at - a.at); },
+  async adminCoupons() { if (API.live) return API.req('GET', '/admin/coupons'); return AZT.get(AZT.K.coupons, []).slice().sort((a, b) => b.createdAt - a.createdAt); },
+  async adminRevokeCheckin(id) {
+    if (API.live) return API.req('POST', '/admin/checkins/' + id + '/revoke');
+    const all = AZT.get(AZT.K.checkins, []), c = all.find(x => x.id === id); if (!c || c.revoked) return;
+    c.revoked = true; AZT.set(AZT.K.checkins, all); API._addCoins(c.email, -c.coins, 'revoked', c.placeName);
   },
 
   _patch(id, fn) {

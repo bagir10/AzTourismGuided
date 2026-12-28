@@ -1,8 +1,8 @@
 // =====================================================================
 // REZERVASİYA VƏ ÖDƏNİŞ (server: js/api.js; API_BASE boşdursa test rejimi)
 // =====================================================================
-const BOOK_TYPE = { restaurants: 'restaurant', hotels: 'hotel', guesthouses: 'hotel', beauty: 'beauty', tours: 'tour' };
-const bookType = catKey => BOOK_TYPE[catKey.split('_')[0]] || null;
+const BOOK_TYPE = { restaurants: 'restaurant', hotels: 'hotel', guesthouses: 'hotel', beauty: 'beauty', tours: 'tour', experiences: 'experience', companions: 'companion' };
+const bookType = catKey => BOOK_TYPE[String(catKey).split('_')[0]] || null;
 let bk = null, payBannerHTML = '';
 const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -37,6 +37,22 @@ renderRouteList = function () {
         <div class="route-acts">${contactChips(it)}${tag}</div></div>
       <button class="route-x" onclick="toggleRoute('${catKey}','${it.id}')">✕</button></div>`;
   }).join('') : `<div class="route-empty"><p>${d.route_empty}</p><button class="btn btn-primary" onclick="closeRoute(); location.hash='#/explore'">${d.nav_explore}</button></div>`;
+  // Marşrutdan sonrakı addım: rezervsiz məkanlar üçün də nə etmək olar
+  if (rows.length) {
+    const free = rows.filter(r => !bookType(r.catKey));
+    const city = (rows.map(r => String(r.catKey).split('_')[1]).find(c => c === 'susa' || c === 'xankendi')) || 'susa';
+    const story = rows.find(r => typeof STORIES !== 'undefined' && STORIES[r.it.id]);
+    const hasStay = rows.some(r => /^(hotels|guesthouses)_/.test(r.catKey)), hasFood = rows.some(r => /^restaurants_/.test(r.catKey));
+    const a = (icon, t, s, on) => `<button class="rn-item" onclick="${on}"><i class="fa-solid ${icon}"></i><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`;
+    box.innerHTML += `<div class="route-next"><h4>${esc(d.rn_title)}</h4><p>${esc(free.length === rows.length ? d.rn_free : d.rn_mixed)}</p>
+      ${a('fa-paper-plane', d.rn_offer_t, d.rn_offer_d, "routeToRequest()")}
+      ${a('fa-hat-cowboy-side', d.rn_comp_t, d.rn_comp_d2, "closeRoute(); location.hash='#/companions'")}
+      ${story ? a('fa-headphones', d.rn_audio_t, d.rn_audio_d, `closeRoute(); openAudio('${story.catKey}','${story.it.id}')`) : ''}
+      ${a('fa-map-location-dot', d.rn_map_t, d.rn_map_d, "closeRoute(); location.hash='#/map'")}
+      ${!hasFood ? a('fa-utensils', d.rn_food_t, d.rn_food_d, `closeRoute(); location.hash='#/explore?cat=restaurants&city=${city}'`) : ''}
+      ${!hasStay ? a('fa-bed', d.rn_stay_t, d.rn_stay_d, `closeRoute(); location.hash='#/explore?cat=hotels&city=${city}'`) : ''}
+    </div>`;
+  }
   const n = rows.filter(r => bookType(r.catKey)).length;
   const acts = document.querySelector('.route-actions');
   let btn = document.getElementById('routeBookBtn');
@@ -49,16 +65,24 @@ renderRouteList = function () {
   if (btn) { btn.style.display = n ? '' : 'none'; btn.innerHTML = `<i class="fa-solid fa-calendar-check"></i> ${esc(d.bk_book)} (${n})`; }
 };
 
-function startBooking(keys) {
+function startBooking(keys, presets) {
   keys = (keys || routeItems).filter(k => { const r = findRouteItem(k); return r && bookType(r.catKey); });
   if (!keys.length) return;
-  if (!isLoggedIn) { afterLogin = () => startBooking(keys); openAuthModal('login'); return; }
+  if (!isLoggedIn) { afterLogin = () => startBooking(keys, presets); openAuthModal('login'); return; }
   const ret = location.hash;
   const t = todayStr();
   bk = {
     step: 1, sending: false, err: '', pay: 'venue', agree: false,
     items: keys.map(k => { const [catKey, id] = k.split('|'); const type = bookType(catKey);
-      return { catKey, id, type, on: true, date: type === 'tour' ? addDays(t, 1) : t, time: type === 'hotel' || type === 'tour' ? '' : '19:00', dateTo: type === 'hotel' ? addDays(t, 1) : '', guests: 2, roomType: 'standard', service: '', note: '' }; }),
+      const it = findItem(catKey, id), deal = it && it.tour ? dealOf(it.tour) : null;
+      const base = { catKey, id, type, on: true, date: deal ? deal.date : (type === 'tour' || type === 'experience' || type === 'companion') ? addDays(t, 1) : t,
+        time: type === 'hotel' || type === 'tour' || type === 'companion' ? '' : type === 'experience' ? '11:00' : '19:00', dateTo: type === 'hotel' ? addDays(t, 1) : '', days: 1,
+        guests: type === 'companion' ? 1 : 2, roomType: 'standard', service: '', note: '' };
+      // Ana səhifədəki axtarışda seçilmiş tarix və adam sayı
+      const sp = typeof searchPrefs === 'function' ? searchPrefs() : {};
+      if (sp.from && sp.from >= t && !deal) { base.date = sp.from; if (type === 'hotel') base.dateTo = sp.to && sp.to > sp.from ? sp.to : addDays(sp.from, 1); }
+      if (Number(sp.guests) > 0 && type !== 'companion') base.guests = Number(sp.guests);
+      return Object.assign(base, (presets && presets[routeKey(catKey, id)]) || {}); }),
     contact: { name: currentUser.name || '', phone: currentUser.phone || '', email: currentUser.email || '' },
     made: []
   };
@@ -91,8 +115,16 @@ function renderBooking() {
           f(d.bk_guests, inp('guests', 'number', 'min="1" max="50"')) +
           f(d.bk_room, `<select onchange="bkSet(${i},'roomType',this.value)">${['standard', 'double', 'family', 'suite'].map(r => `<option value="${r}" ${x.roomType === r ? 'selected' : ''}>${esc(d['room_' + r])}</option>`).join('')}</select>`);
       } else if (x.type === 'tour') {
+        const deal = dealOf(it.tour);
         fields = f(d.bk_date, inp('date', 'date', `min="${todayStr()}"`)) + f(d.bk_guests, inp('guests', 'number', 'min="1" max="50"')) +
-          `<div class="form-group"><label class="lbl">${esc(d.mb_amount)}</label><input disabled value="${esc(it.tour.price)} AZN ${esc(d.per_person)}"></div><div></div>`;
+          `<div class="form-group"><label class="lbl">${esc(d.mb_amount)}</label><input disabled value="${esc(it.tour.price)} AZN ${esc(d.per_person)}"></div>` +
+          (deal ? `<div class="form-group"><label class="lbl">${esc(d.tours_tab_deals)}</label><input disabled value="-${deal.percent}% · ${esc(deal.date)} → ${deal.price} AZN"></div>` : '<div></div>');
+      } else if (x.type === 'experience') {
+        fields = f(d.bk_date, inp('date', 'date', `min="${todayStr()}"`)) + f(d.bk_time, inp('time', 'time')) + f(d.bk_guests, inp('guests', 'number', `min="1" max="${it.exp.seats || 50}"`)) +
+          `<div class="form-group"><label class="lbl">${esc(d.mb_amount)}</label><input disabled value="${esc(it.exp.price)} AZN ${esc(d.per_person)}"></div>`;
+      } else if (x.type === 'companion') {
+        fields = f(d.bk_date, inp('date', 'date', `min="${todayStr()}"`)) + f(d.comp_days, inp('days', 'number', 'min="1" max="14"')) + f(d.bk_guests, inp('guests', 'number', 'min="1" max="10"')) +
+          `<div class="form-group"><label class="lbl">${esc(d.mb_amount)}</label><input disabled value="${esc(d.cap_tip_short)}"></div>`;
       } else {
         fields = f(d.bk_date, inp('date', 'date', `min="${todayStr()}"`)) + f(d.bk_time, inp('time', 'time')) +
           f(x.type === 'beauty' ? d.bk_people1 : d.bk_guests, inp('guests', 'number', 'min="1" max="50"')) +
@@ -117,7 +149,7 @@ function renderBooking() {
     const opt = (v, t, s) => `<label class="${bk.pay === v ? 'on' : ''}"><input type="radio" name="bkpay" ${bk.pay === v ? 'checked' : ''} onchange="bk.pay='${v}'; renderBooking()"><div><b>${esc(t)}</b><small>${esc(s)}</small></div></label>`;
     box.innerHTML = test + `<div class="bk-pay">${opt('venue', d.pay_venue_t, d.pay_venue_d)}${opt('online', d.pay_online_t, d.pay_online_d)}</div>
       <div class="bk-info"><b>${esc(d.bk_how_t)}</b><ol>${(bk.pay === 'online' ? [d.bk_how1, d.bk_how2, d.bk_how3o, d.bk_how4o] : [d.bk_how1, d.bk_how2, d.bk_how3v]).map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
-      <div class="bk-card"><h4 style="margin-bottom:8px;color:var(--text-main);">${esc(d.bk_summary)}</h4><ul class="bk-sum">${on.map(x => { const it = findItem(x.catKey, x.id); return `<li><span>${esc(L(it.name))}${it.tour ? ` · <b>${esc(it.tour.price * x.guests)} AZN</b>` : ''}</span><small>${esc(bkWhen(x))}</small></li>`; }).join('')}
+      <div class="bk-card"><h4 style="margin-bottom:8px;color:var(--text-main);">${esc(d.bk_summary)}</h4><ul class="bk-sum">${on.map(x => { const it = findItem(x.catKey, x.id), est = bkEstimate(x); return `<li><span>${esc(L(it.name))}${est ? ` · <b>${esc(est)} AZN</b>` : ''}</span><small>${esc(bkWhen(x))}</small></li>`; }).join('')}
         <li><span>${esc(d.bk_contact_t)}</span><small>${esc(bk.contact.name)} · ${esc(bk.contact.phone)}</small></li></ul></div>
       <label class="bk-agree"><input type="checkbox" ${bk.agree ? 'checked' : ''} onchange="bk.agree=this.checked"> <span>${esc(d.bk_agree)}</span></label>` +
       nav(`<button class="btn-action-lg btn-green" id="bkSend" onclick="bookSubmit()" ${bk.sending ? 'disabled' : ''}>${esc(bk.sending ? d.bk_sending : d.bk_send)}</button>`);
@@ -130,10 +162,20 @@ function renderBooking() {
   }
 }
 
+// Təxmini məbləğ (son məbləği məkan / şirkət təsdiqləyir)
+function bkEstimate(x) {
+  const it = findItem(x.catKey, x.id); if (!it) return null;
+  const g = Number(x.guests) || 1;
+  if (it.tour) { const deal = dealOf(it.tour); return (deal && deal.date === x.date ? deal.price : it.tour.price) * g; }
+  if (it.exp) return it.exp.price * g;
+  if (it.student) return null; // bəxşiş: turist özü qərar verir
+  return null;
+}
 function bkWhen(x) {
   const d = T();
   if (x.type === 'hotel') return `${x.date} → ${x.dateTo || ''} · ${x.guests} ${d.plan_people}${x.roomType ? ' · ' + d['room_' + x.roomType] : ''}`;
   if (x.type === 'tour') return `${x.date}${x.dateTo ? ' → ' + x.dateTo : ''} · ${x.guests} ${d.plan_people}`;
+  if (x.type === 'companion') return `${x.date} · ${x.days || 1} ${d.plan_days} · ${x.guests} ${d.plan_people}`;
   return `${x.date} ${x.time} · ${x.guests} ${d.plan_people}${x.service ? ' · ' + x.service : ''}`;
 }
 
@@ -147,7 +189,7 @@ function bookNext() {
       const nm = L(findItem(x.catKey, x.id).name);
       if (!x.date || x.date < todayStr()) { bk.err = nm + ': ' + d.bk_err_date; break; }
       if (x.type === 'hotel' && (!x.dateTo || x.dateTo <= x.date)) { bk.err = nm + ': ' + d.bk_err_out; break; }
-      if (x.type !== 'hotel' && x.type !== 'tour' && !x.time) { bk.err = nm + ': ' + d.bk_err_time; break; }
+      if (['restaurant', 'beauty', 'experience'].includes(x.type) && !x.time) { bk.err = nm + ': ' + d.bk_err_time; break; }
       if (!(Number(x.guests) >= 1)) { bk.err = nm + ': ' + d.bk_err_guests; break; }
     }
   } else if (bk.step === 2) {
@@ -159,6 +201,7 @@ function bookNext() {
   if (!bk.err) bk.step++;
   renderBooking();
   if (!bk.err) window.scrollTo(0, 0);
+  else { const e = document.querySelector('.bk-err'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 }
 
 async function bookSubmit() {
@@ -167,7 +210,7 @@ async function bookSubmit() {
   bk.sending = true; bk.err = ''; renderBooking();
   try {
     const items = bk.items.filter(x => x.on).map(x => ({
-      place: (() => { const it = findItem(x.catKey, x.id); return { catKey: x.catKey, id: x.id, name: it.name.AZ, type: x.type, bizId: it.bizId || (it.tour && it.tour.owner !== 'azturizm' ? it.tour.owner : undefined), unitPrice: it.tour ? it.tour.price : undefined }; })(),
+      place: (() => { const it = findItem(x.catKey, x.id); const own = it.tour && it.tour.owner !== 'azturizm' ? it.tour.owner : undefined; return { catKey: x.catKey, id: x.id, name: it.name.AZ, type: x.type, bizId: it.bizId || own, estAmount: bkEstimate(x) || undefined }; })(), days: Number(x.days) || undefined,
       date: x.date, time: x.time, dateTo: x.dateTo, guests: Number(x.guests), roomType: x.type === 'hotel' ? x.roomType : '', service: x.service.trim(), note: x.note.trim()
     }));
     const c = { name: bk.contact.name.trim(), phone: bk.contact.phone.trim(), email: bk.contact.email.trim().toLowerCase() };
@@ -192,7 +235,7 @@ async function renderBookingsInto(box) {
   const loc = { AZ: 'az-AZ', ENG: 'en-GB', RU: 'ru-RU' }[currentLang];
   box.innerHTML = banner + test + list.map(b => {
     const it = findItem(b.place.catKey, b.place.id) || { id: b.place.id, name: { AZ: b.place.name }, phones: [] };
-    const link = b.place.catKey === 'tours' ? `#/tour/${b.place.id}` : b.place.catKey === 'offer' ? '#/account/requests' : `#/place/${b.place.catKey}/${b.place.id}`;
+    const link = b.place.catKey === 'tours' ? `#/tour/${b.place.id}` : b.place.catKey === 'experiences' ? `#/experience/${b.place.id}` : b.place.catKey === 'companions' ? '#/companions' : b.place.catKey === 'offer' ? '#/account/requests' : `#/place/${b.place.catKey}/${b.place.id}`;
     const x = { type: b.place.type, date: b.date, dateTo: b.dateTo, time: b.time, guests: b.guests, roomType: b.roomType || '', service: b.service };
     const pay = b.payment || {};
     const amount = pay.amount ? `<br>${esc(d.mb_amount)}: <b>${esc(pay.amount)} ${esc(pay.currency || 'AZN')}</b>` : '';
@@ -201,7 +244,7 @@ async function renderBookingsInto(box) {
     return `<div class="mb-item"><img src="${esc(itemImg(it))}" alt="" onclick="location.hash='${link}'" onerror="imgFallback(this,'${b.place.catKey}','${b.place.id}')">
       <div class="mb-main"><div class="mb-top"><h4 onclick="location.hash='${link}'">${esc(b.place.catKey === 'offer' ? b.place.name : L(it.name))}</h4><span class="st-pill st-${esc(b.status)}">${esc(d['st_' + b.status] || b.status)}</span></div>
       <div class="mb-meta">${esc(d.mb_code)}: <b>${esc(b.code)}</b> · ${esc(new Date(b.createdAt).toLocaleDateString(loc))}<br>${esc(bkWhen(x))}<br>
-        ${esc(d.mb_paymethod)}: <b>${esc(pay.method === 'online' ? d.pay_online_t : d.pay_venue_t)}</b>${pay.status === 'paid' ? ' · ' + esc(d.st_paid) : ''}${amount}</div>
+        ${esc(d.mb_paymethod)}: <b>${esc(pay.method === 'online' ? d.pay_online_t : pay.method === 'tip' ? d.cap_tip_short : d.pay_venue_t)}</b>${pay.status === 'paid' ? ' · ' + esc(d.st_paid) : ''}${amount}</div>
       ${b.venueMessage ? `<div class="mb-msg"><i class="fa-solid fa-store"></i> ${esc(b.venueMessage)}</div>` : ''}
       <div class="mb-acts">${canPay ? `<button class="btn btn-primary btn-sm" onclick="payBooking('${b.id}')"><i class="fa-solid fa-credit-card"></i> ${esc(d.mb_pay)} ${esc(pay.amount)} ${esc(pay.currency || 'AZN')}</button>` : ''}
         ${canCancel ? `<button class="btn btn-ghost btn-sm" onclick="cancelMyBooking('${b.id}')">${esc(d.mb_cancel)}</button>` : ''}
@@ -240,4 +283,17 @@ function handlePaymentReturn() {
   history.replaceState(null, '', location.pathname + '#/account/bookings');
   const d = T(), ok = st === 'success';
   openMyBookings(`<div class="pay-banner ${ok ? 'ok' : 'bad'}"><i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${esc(ok ? d.pay_ok : d.pay_fail)}</div>`);
+}
+
+// Marşrutu tur şirkətlərinə sorğu kimi göndərmək: Fərdi səyahət formu marşrutla doldurulur
+function routeToRequest() {
+  const rows = routeItems.map(findRouteItem).filter(Boolean);
+  const names = rows.map(r => L(r.it.name)).join(', ');
+  const cities = new Set(rows.map(r => String(r.catKey).split('_')[1]));
+  closeRoute(); customTab = 'req'; location.hash = '#/custom';
+  setTimeout(() => {
+    const note = document.getElementById('rqNote'); if (note && !note.value) note.value = T().rn_note + ' ' + names;
+    const city = document.getElementById('rqCity'); if (city) city.value = cities.has('susa') && cities.has('xankendi') ? 'both' : cities.has('xankendi') ? 'xankendi' : 'susa';
+    if (note) note.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 350);
 }

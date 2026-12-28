@@ -9,24 +9,26 @@ function renderTours(q) {
   const d = T();
   if (q && q.get('city')) tourCityF = q.get('city') || 'all';
   if (q && q.get('tab')) tourTab = q.get('tab');
-  document.getElementById('tourTabs').innerHTML = [['co', d.tours_tab_co, 'fa-briefcase'], ['our', d.tours_tab_our, 'fa-sun']]
+  document.getElementById('tourTabs').innerHTML = [['co', d.tours_tab_co, 'fa-briefcase'], ['our', d.tours_tab_our, 'fa-sun'], ['deals', d.tours_tab_deals, 'fa-tags']]
     .map(([k, t, i]) => `<button class="tab ${tourTab === k ? 'on' : ''}" onclick="tourTab='${k}'; renderTours()"><i class="fa-solid ${i}"></i> ${esc(t)}</button>`).join('');
   document.getElementById('tourCity').innerHTML = [['all', d.city_all], ['xankendi', d.city_xankendi], ['susa', d.city_susa]]
     .map(([k, t]) => `<button class="chip ${tourCityF === k ? 'on' : ''}" onclick="tourCityF='${k}'; renderTours()">${esc(t)}</button>`).join('');
-  const list = allTours.filter(t => (tourTab === 'our') === (t.owner === 'azturizm') && (tourCityF === 'all' || t.city === tourCityF || t.city === 'both'));
+  const cityOk = t => tourCityF === 'all' || t.city === tourCityF || t.city === 'both';
+  const list = tourTab === 'deals' ? allTours.filter(t => dealOf(t) && cityOk(t)).sort((a, b) => dealOf(a).date.localeCompare(dealOf(b).date))
+    : allTours.filter(t => (tourTab === 'our') === (t.owner === 'azturizm') && cityOk(t));
   const demo = document.getElementById('tourDemo');
-  demo.style.display = list.some(t => t.demo) ? '' : 'none';
-  demo.innerHTML = `<i class="fa-solid fa-flask"></i> ${esc(d.tours_demo)}`;
-  document.getElementById('tourGrid').innerHTML = list.length ? list.map(tourCardHTML).join('') : `<div class="empty-box" style="grid-column:1/-1">${esc(d.tour_none)}</div>`;
+  demo.style.display = list.some(t => t.demo) || tourTab === 'deals' ? '' : 'none';
+  demo.innerHTML = tourTab === 'deals' ? `<i class="fa-solid fa-tags"></i> ${esc(fmt(d.deals_info, { n: LASTMINUTE_MAX_DAYS }))}${list.some(t => t.demo) ? ' ' + esc(d.tours_demo) : ''}` : `<i class="fa-solid fa-flask"></i> ${esc(d.tours_demo)}`;
+  document.getElementById('tourGrid').innerHTML = list.length ? list.map(tourCardHTML).join('') : `<div class="empty-box" style="grid-column:1/-1">${esc(tourTab === 'deals' ? d.deals_none : d.tour_none)}</div>`;
   updateFavUI(); initReveal();
 }
 
 function renderTourDetail(id) {
   const d = T(), t = allTours.find(x => x.id === id), box = document.getElementById('tourBody');
   if (!t) { box.innerHTML = `<div class="empty-box">${esc(d.tour_none)}</div>`; return; }
-  const it = tourAsItem(t), k = routeKey('tours', t.id);
+  const it = tourAsItem(t), k = routeKey('tours', t.id), deal = dealOf(t);
   const biz = allBiz.find(b => b.id === t.owner);
-  const owner = t.owner === 'azturizm' ? 'AzTurizm Guide' : (biz ? biz.name : '');
+  const owner = t.owner === 'azturizm' ? 'AzTourism Guide' : (biz ? biz.name : '');
   const prog = (t.program || []).map(([time, c, pid]) => { const p = getEntity(c, pid); return p ? `<li><b>${esc(time)}</b><a onclick="location.hash='#/place/${c}/${pid}'">${esc(L(p.name))}</a></li>` : ''; }).join('');
   const li = arr => (L(arr) || []).map(x => `<li>${esc(x)}</li>`).join('');
   const wa = biz && waLink(biz.phone);
@@ -45,7 +47,8 @@ function renderTourDetail(id) {
         </div>
       </div>
       <aside><div class="tour-price-box">
-        <div class="big">${esc(t.price)} AZN <small>${esc(d.per_person)}</small></div>
+        <div class="big">${deal ? `<s class="old-price">${esc(t.price)}</s> ${esc(deal.price)}` : esc(t.price)} AZN <small>${esc(d.per_person)}</small></div>
+        ${deal ? `<div class="deal-row" style="margin-top:8px">${dealBadge(deal)} <span>${esc(fmt(d.deal_date, { t: deal.date }))}</span>${deal.seats ? `<span>· ${esc(fmt(d.deal_seats, { n: deal.seats }))}</span>` : ''}</div>` : ''}
         <div class="d-contact" style="margin:16px 0;">
           <span><i class="fa-regular fa-calendar"></i> <b>${esc(d.tour_schedule)}:</b> ${esc(L(t.schedule))}</span>
           ${t.hours ? `<span><i class="fa-regular fa-clock"></i> <b>${esc(d.tour_hours)}:</b> ${esc(t.hours)}</span>` : ''}
@@ -69,12 +72,13 @@ function renderCustom(q) {
     .map(([k, t, i]) => `<button class="tab ${customTab === k ? 'on' : ''}" onclick="customTab='${k}'; renderCustom()"><i class="fa-solid ${i}"></i> ${esc(t)}</button>`).join('');
   document.getElementById('customReq').style.display = customTab === 'req' ? '' : 'none';
   document.getElementById('customAi').style.display = customTab === 'ai' ? '' : 'none';
-  if (customTab !== 'req') return;
+  if (customTab === 'ai') { renderAiGate(); return; }
   const g = k => (q && q.get(k)) || '';
   const t = todayStr();
   const ints = [['history', d.int_history], ['nature', d.int_nature], ['food', d.int_food], ['music', d.int_music], ['photo', d.int_photo], ['family', d.int_family]];
   document.getElementById('customReq').innerHTML = `
     <div class="how-steps">${[d.how1, d.how2, d.how3, d.how4].map((s, i) => `<div><b>${i + 1}</b>${esc(s)}</div>`).join('')}</div>
+    <div id="quotaLine"></div>
     <div class="panel-card">
       <div class="form-grid three">
         <div class="form-group"><label>${esc(d.rq_city)}</label><select id="rqCity"><option value="both">${esc(d.opt_both)}</option><option value="xankendi" ${g('city') === 'xankendi' ? 'selected' : ''}>${esc(d.city_xankendi)}</option><option value="susa" ${g('city') === 'susa' ? 'selected' : ''}>${esc(d.city_susa)}</option></select></div>
@@ -95,6 +99,16 @@ function renderCustom(q) {
       <p class="err-text" id="rqErr"></p>
       <button class="btn btn-primary" onclick="sendTripRequest()"><i class="fa-solid fa-paper-plane"></i> ${esc(d.rq_send)}</button>
     </div>`;
+  if (isLoggedIn) API.requestQuota().then(qt => { const el = document.getElementById('quotaLine'); if (el) el.innerHTML = `<p class="quota-line"><i class="fa-solid fa-gauge"></i> ${esc(fmt(d.pl_quota, { u: qt.used, l: qt.limit === null ? '∞' : qt.limit }))} · ${esc(d['pl_' + qt.plan])} · <a href="#/plans">${esc(d.nav_plans)}</a></p>`; }).catch(() => {});
+}
+// Sİ ilə saatbasaat marşrut: yalnız Pro paketdə
+async function renderAiGate() {
+  const d = T();
+  try { mySub = isLoggedIn ? await API.mySubscription() : { plan: 'free' }; } catch (e) {}
+  const ok = (PLANS[mySub.plan] || {}).aiRoute;
+  document.getElementById('aiLock').innerHTML = ok ? `<p class="quota-line"><i class="fa-solid fa-crown" style="color:var(--gold)"></i> ${esc(d.ai_pro_on)}</p>`
+    : `<div class="lock-card"><i class="fa-solid fa-lock"></i><div style="flex:1"><b>${esc(d.ai_lock_t)}</b><p class="muted">${esc(d.ai_lock_d)}</p></div><a class="btn btn-primary" href="#/plans">${esc(d.ai_lock_btn)}</a></div>`;
+  document.getElementById('aiForm').classList.toggle('locked', !ok);
 }
 async function sendTripRequest() {
   const d = T(), v = id => document.getElementById(id).value.trim(), err = m => { document.getElementById('rqErr').innerText = m; };
@@ -112,7 +126,7 @@ async function sendTripRequest() {
       if (!r.sentTo.length) return err(d.rq_none_co);
       alert(fmt(d.rq_sent, { n: r.sentTo.length }));
       location.hash = '#/account/requests';
-    } catch (e) { err(d.bk_err_send); }
+    } catch (e) { if (e.code === 'LIMIT') { document.getElementById('rqErr').innerHTML = esc(d.rq_limit) + ` <a href="#/plans">${esc(d.nav_plans)} →</a>`; } else err(d.bk_err_send); }
   });
 }
 
@@ -125,45 +139,69 @@ const PLAN_WORDS = {
 };
 function generateRoutes() {
   const d = T(), val = id => document.getElementById(id).value;
+  if (!(PLANS[mySub.plan] || {}).aiRoute) { location.hash = '#/plans'; return; }
   const from = val('aiFrom').trim() || 'Bakı', to = val('aiTo');
   const days = Math.max(1, Math.min(7, parseInt(val('aiDays'), 10) || 1));
   const people = Math.max(1, parseInt(val('aiPeople'), 10) || 1);
   const re = PLAN_WORDS[val('aiType')] || PLAN_WORDS.cultural;
   const budget = parseInt(val('aiBudget'), 10) || 0;
+  const start = val('aiStart') || addDays(todayStr(), 7);
   const cities = to === 'both' ? ['xankendi', 'susa'] : [to];
   const pool = {};
   cities.forEach(c => {
     const sights = [].concat((categoryData['parks_' + c] || []).map(it => ({ catKey: 'parks_' + c, it })), (categoryData['landmarks_' + c] || []).map(it => ({ catKey: 'landmarks_' + c, it })));
-    const score = s => (re.test(String(s.it.name.AZ).toLocaleLowerCase('az')) ? 1000 : 0) + Math.min(999, L(s.it.desc).length / 2);
+    const score = s => (re.test(String(s.it.name.AZ).toLocaleLowerCase('az')) ? 1000 : 0) + Math.min(999, L(s.it.desc).length / 2) + (STORIES[s.it.id] ? 300 : 0);
     pool[c] = { sights: sights.sort((a, b) => score(b) - score(a)), food: (categoryData['restaurants_' + c] || []).map(it => ({ catKey: 'restaurants_' + c, it })),
-      hotel: [].concat(categoryData['guesthouses_' + c] || [], categoryData['hotels_' + c] || []).map(it => ({ catKey: (categoryData['hotels_' + c] || []).includes(it) ? 'hotels_' + c : 'guesthouses_' + c, it })) };
+      hotel: [].concat((categoryData['guesthouses_' + c] || []).map(it => ({ catKey: 'guesthouses_' + c, it })), (categoryData['hotels_' + c] || []).map(it => ({ catKey: 'hotels_' + c, it }))) };
   });
   const take = arr => arr.length ? arr.shift() : null;
+  // Saatbasaat cədvəl: hara getməli, harada dayanmalı, harada yemək yeməli, harada qalmalı
+  const SLOTS = [['09:00', 'sight', 90], ['10:45', 'sight', 75], ['12:30', 'food', 75], ['14:00', 'sight', 90], ['15:45', 'sight', 60], ['17:00', 'break', 45], ['19:00', 'food', 90], ['21:00', 'stay', 0]];
   const plan = [];
   for (let i = 0; i < days; i++) {
     const c = cities[cities.length > 1 ? (i < Math.ceil(days / 2) ? 0 : 1) : 0], p = pool[c];
-    const stops = [['t_morning', take(p.sights)], ['t_noon', p.food[i % Math.max(1, p.food.length)] || null], ['t_after', take(p.sights)], ['t_evening', take(p.sights)], ['t_night', p.hotel[0] || null]].filter(s => s[1]);
-    if (stops.length) plan.push({ city: c, stops });
+    let fi = i * 2;
+    const stops = SLOTS.map(([time, kind, min]) => {
+      if (kind === 'sight') return { time, kind, min, s: take(p.sights) };
+      if (kind === 'food') { const s = p.food[fi++ % Math.max(1, p.food.length)]; return { time, kind, min, s: s || null }; }
+      if (kind === 'stay') return { time, kind, min, s: p.hotel[0] || null };
+      return { time, kind, min, s: null };
+    }).filter(x => x.s || x.kind === 'break');
+    plan.push({ city: c, date: addDays(start, i), stops });
   }
   lastPlan = plan;
+  const kindLbl = { sight: d.hp_visit, food: d.hp_eat, stay: d.hp_stay, break: d.hp_break };
   const box = document.getElementById('aiResult');
-  box.innerHTML = !plan.length ? `<p>${esc(d.plan_empty)}</p><button class="btn btn-ghost" onclick="resetAI()">${esc(d.plan_again)}</button>` :
-    `<div class="plan-summary"><span>${esc(d.plan_from)}: ${esc(from)}</span><span>${esc(cities.map(cityName).join(' + '))}</span><span>${days} ${esc(d.plan_days)}</span><span>${people} ${esc(d.plan_people)}</span>${budget ? `<span>${budget} AZN</span>` : ''}</div>` +
-    plan.map((day, i) => `<div class="plan-day"><h3><span>${esc(d.plan_day)} ${i + 1}</span>${esc(cityName(day.city))}</h3>` +
-      day.stops.map(([t, s]) => `<div class="plan-stop" onclick="location.hash='#/place/${s.catKey}/${s.it.id}'"><div class="plan-time">${esc(d[t])}</div>
-        <img src="${esc(itemImg(s.it))}" alt="" onerror="imgFallback(this,'${s.catKey}','${s.it.id}')"><div><b>${esc(L(s.it.name))}</b><small>${esc(L(s.it.short))}</small></div></div>`).join('') + `</div>`).join('') +
+  box.innerHTML = `<div class="plan-summary"><span>${esc(d.plan_from)}: ${esc(from)}</span><span>${esc(cities.map(cityName).join(' + '))}</span><span>${days} ${esc(d.plan_days)}</span><span>${people} ${esc(d.plan_people)}</span>${budget ? `<span>${budget} AZN</span>` : ''}</div>` +
+    plan.map((day, i) => `<div class="plan-day"><h3><span>${esc(d.plan_day)} ${i + 1}</span>${esc(cityName(day.city))} · ${esc(day.date)}</h3>` +
+      day.stops.map(x => x.kind === 'break' ? `<div class="plan-stop plain"><div class="plan-time">${esc(x.time)}</div><div><b>${esc(d.hp_break)}</b><small>${esc(d.hp_break_d)}</small></div></div>`
+        : `<div class="plan-stop" onclick="location.hash='#/place/${x.s.catKey}/${x.s.it.id}'"><div class="plan-time">${esc(x.time)}<small>${x.min ? esc(fmt(d.hp_min, { n: x.min })) : ''}</small></div>
+        <img src="${esc(itemImg(x.s.it))}" alt="" onerror="imgFallback(this,'${x.s.catKey}','${x.s.it.id}')"><div style="flex:1"><span class="hp-kind ${x.kind}">${esc(kindLbl[x.kind])}</span><b>${esc(L(x.s.it.name))}</b><small>${esc(L(x.s.it.short))}</small></div>
+        ${STORIES[x.s.it.id] ? `<button class="au-badge static" onclick="event.stopPropagation(); openAudio('${x.s.catKey}','${x.s.it.id}')"><i class="fa-solid fa-headphones"></i></button>` : ''}</div>`).join('') + `</div>`).join('') +
     `<p class="muted" style="margin:4px 0 14px;">${esc(d.plan_note)}</p>
-     <div class="plan-actions"><button class="btn btn-primary" onclick="addStops(lastPlan.flatMap(day => day.stops.map(([, s]) => [s.catKey, s.it.id])))">${esc(d.plan_add)}</button>
-     <button class="btn btn-ghost" onclick="customTab='req'; renderCustom()">${esc(d.custom_tab_req)}</button><button class="btn btn-ghost" onclick="resetAI()">${esc(d.plan_again)}</button></div>`;
+     <div class="plan-actions"><button class="btn btn-primary" onclick="bookPlan()"><i class="fa-solid fa-calendar-check"></i> ${esc(d.hp_book)}</button>
+     <button class="btn btn-ghost" onclick="addStops(lastPlan.flatMap(day => day.stops.filter(x => x.s).map(x => [x.s.catKey, x.s.it.id])))">${esc(d.plan_add)}</button>
+     <button class="btn btn-ghost" onclick="resetAI()">${esc(d.plan_again)}</button></div>`;
   document.getElementById('aiForm').style.display = 'none';
   box.style.display = 'block';
+}
+// Marşrutdakı restoran və qalacaq yerlərə rezerv (tarix və saat plandan götürülür)
+function bookPlan() {
+  const keys = [], presets = {};
+  lastPlan.forEach(day => day.stops.forEach(x => {
+    if (!x.s || !bookType(x.s.catKey)) return;
+    const k = routeKey(x.s.catKey, x.s.it.id);
+    if (x.kind === 'stay') { if (!presets[k]) { keys.push(k); presets[k] = { date: day.date, dateTo: addDays(lastPlan[lastPlan.length - 1].date, 1) }; } }
+    else if (!presets[k]) { keys.push(k); presets[k] = { date: day.date, time: x.time }; }
+  }));
+  startBooking(keys, presets);
 }
 function resetAI() { document.getElementById('aiForm').style.display = ''; document.getElementById('aiResult').style.display = 'none'; }
 
 // ---------------- ŞƏXSİ KABİNET ----------------
 let accTab = 'overview';
-const ACC_TABS = [['overview', 'acc_overview', 'fa-gauge'], ['bookings', 'acc_bookings', 'fa-calendar-check'], ['requests', 'acc_requests', 'fa-paper-plane'], ['favs', 'acc_favs', 'fa-heart'],
-  ['tickets', 'acc_tickets', 'fa-headset'], ['profile', 'acc_profile', 'fa-user-pen'], ['settings', 'acc_settings', 'fa-sliders']];
+const ACC_TABS = [['overview', 'acc_overview', 'fa-gauge'], ['rewards', 'acc_rewards', 'fa-coins'], ['bookings', 'acc_bookings', 'fa-calendar-check'], ['requests', 'acc_requests', 'fa-paper-plane'], ['favs', 'acc_favs', 'fa-heart'],
+  ['groups', 'acc_groups', 'fa-people-group'], ['tickets', 'acc_tickets', 'fa-headset'], ['plan', 'acc_plan', 'fa-crown'], ['profile', 'acc_profile', 'fa-user-pen'], ['settings', 'acc_settings', 'fa-sliders']];
 async function renderAccount() {
   const d = T(), box = document.getElementById('accountBody');
   if (!isLoggedIn) {
@@ -222,6 +260,15 @@ async function renderAccount() {
         <div class="form-group"><label>${esc(d.acc_pass_new)}</label><input id="pfNew" type="password" autocomplete="new-password"></div></div>
         <span class="err-text" id="pfPassMsg"></span><br><button class="btn btn-ghost" onclick="changePass()">${esc(d.acc_pass_t)}</button></div>
       <div style="margin-top:20px"><button class="btn btn-ghost btn-sm" style="color:var(--coral)" onclick="openDeleteAccountModal()"><i class="fa-solid fa-trash"></i> ${esc(d.btn_delete_acc)}</button></div>`;
+  } else if (accTab === 'groups') {
+    const gs = (await API.groupTrips().catch(() => [])).filter(g => g.isMember);
+    main.innerHTML = head(d.acc_groups) + (gs.length ? gs.map(g => `<div class="req-card"><div class="req-top"><h4>${esc(cityName(g.city))} · ${esc(g.dateFrom)} → ${esc(g.dateTo)}</h4><span class="st-pill st-confirmed">${esc(fmt(d.grp_count, { n: g.members.length, m: g.max }))}</span></div>
+      <div class="mb-msg"><b>${esc(d.grp_members)}:</b> ${g.members.map(m => esc(m.name) + (m.phone ? ' (' + esc(m.phone) + ')' : '')).join(', ')}</div></div>`).join('') + `<a class="btn btn-ghost btn-sm" href="#/together">${esc(d.nav_together)} →</a>`
+      : `<div class="empty-box">${esc(d.grp_none_mine)}<br><br><a class="btn btn-primary" href="#/together">${esc(d.nav_together)}</a></div>`);
+  } else if (accTab === 'plan') {
+    location.hash = '#/plans'; return;
+  } else if (accTab === 'rewards') {
+    location.hash = '#/rewards'; return;
   } else if (accTab === 'settings') {
     main.innerHTML = head(d.acc_settings) + settingsCard();
   }
@@ -294,53 +341,3 @@ async function pickOffer(reqId, offerId, company, price) {
 }
 
 // ---------------- TƏHLÜKƏSİZLİK ----------------
-let sfCat = 'all', sfCity = 'all';
-async function renderSafety() {
-  const d = T();
-  let zones = [];
-  try { zones = await API.publicZones(); } catch (e) {}
-  const S = typeof SAFETY !== 'undefined' ? SAFETY : null;
-  const lvlIcon = { danger: 'fa-burst', restricted: 'fa-ban', caution: 'fa-triangle-exclamation' };
-  const cats = S ? Object.keys(S.cats).filter(c => zones.some(z => z.cat === c)) : [];
-  const list = zones.filter(z => (sfCat === 'all' || z.cat === sfCat) && (sfCity === 'all' || z.city === sfCity || z.city === 'both'));
-  const counts = { danger: zones.filter(z => z.level === 'danger').length, restricted: zones.filter(z => z.level === 'restricted').length, caution: zones.filter(z => z.level === 'caution').length };
-  const chip = (on, act, html) => `<button class="chip ${on ? 'on' : ''}" onclick="${act}; renderSafety()">${html}</button>`;
-  const head = t => `<h2 class="section-title" style="margin-top:46px">${esc(t)}</h2>`;
-  document.getElementById('safetyBody').innerHTML = `
-    <div class="alert-band"><i class="fa-solid fa-burst"></i><div><b>${esc(d.sf_alert_t)}</b>${esc(S ? L(S.note) : d.sf_alert_d)}</div></div>
-    ${S ? `<p class="muted" style="margin:-10px 0 24px"><i class="fa-regular fa-calendar-check"></i> ${esc(fmt(d.sf_updated, { d: S.updated }))} · <a href="#sfSources" onclick="event.preventDefault(); document.getElementById('sfSources').scrollIntoView({behavior:'smooth'})">${esc(d.sf_sources_t)}</a></p>` : ''}
-
-    <h2 class="section-title">${esc(d.sf_zones_t)}</h2>
-    <div class="sf-sum">
-      <div class="danger"><b>${counts.danger}</b><span>${esc(d.lvl_danger)}</span></div>
-      <div class="restricted"><b>${counts.restricted}</b><span>${esc(d.lvl_restricted)}</span></div>
-      <div class="caution"><b>${counts.caution}</b><span>${esc(d.lvl_caution)}</span></div>
-    </div>
-    <div class="chips" style="margin-bottom:10px">${chip(sfCity === 'all', "sfCity='all'", esc(d.city_all))}${chip(sfCity === 'xankendi', "sfCity='xankendi'", esc(d.city_xankendi))}${chip(sfCity === 'susa', "sfCity='susa'", esc(d.city_susa))}</div>
-    ${cats.length ? `<div class="chips" style="margin-bottom:20px">${chip(sfCat === 'all', "sfCat='all'", esc(d.all_places))}${cats.map(c => chip(sfCat === c, `sfCat='${c}'`, esc(L(S.cats[c])))).join('')}</div>` : ''}
-    ${list.length ? `<div class="zone-list">${list.map(z => `<div class="zone ${esc(z.level)}">
-        <i class="fa-solid ${lvlIcon[z.level] || 'fa-ban'} zone-ic"></i>
-        <div style="flex:1;min-width:0"><div class="zone-top"><span class="zone-id">${esc(z.id)}</span><span class="lvl ${esc(z.level)}">${esc(d['lvl_' + z.level] || '')}</span>${z.cat_t ? `<span class="zone-cat">${esc(L(z.cat_t))}</span>` : ''}</div>
-          <h4>${esc(L(z.title))}</h4><p>${esc(L(z.desc))}</p>
-          <p class="zone-src">${z.area ? '<i class="fa-solid fa-location-dot"></i> ' + esc(z.area) : ''}${z.source ? ' · ' + esc(d.sf_source) + ': ' + esc(z.source) : ''}</p></div>
-        <button class="btn btn-ghost btn-sm" onclick="mapCat='zones'; location.hash='#/map'; setTimeout(()=>mapZone('${esc(z.id)}'),400)"><i class="fa-solid fa-map"></i> ${esc(d.d_map)}</button></div>`).join('')}</div>`
-      : `<div class="empty-box"><i class="fa-solid fa-circle-info"></i> ${esc(zones.length ? d.search_empty : d.sf_zones_empty)}</div>`}
-    ${S ? `<p class="muted" style="margin-top:14px"><i class="fa-solid fa-circle-info"></i> ${esc(L(S.villages))}</p>` : ''}
-
-    ${S ? head(d.sf_entry_t) + `<div class="rule-grid four">${S.rules.map(r => `<div class="rule"><i class="fa-solid ${r.icon}"></i><h4>${esc(L(r.t))}</h4><p>${esc(L(r.d))}</p></div>`).join('')}</div>` : ''}
-
-    ${head(d.sf_rules_t)}
-    <div class="rule-grid">${[['fa-road', 1], ['fa-triangle-exclamation', 2], ['fa-hand', 3], ['fa-camera', 4], ['fa-route', 5], ['fa-phone', 6]].map(([i, n]) => `<div class="rule"><i class="fa-solid ${i}"></i><h4>${esc(d['sf_r' + n + '_t'])}</h4><p>${esc(d['sf_r' + n + '_d'])}</p></div>`).join('')}</div>
-
-    ${S ? `<div class="split-2" style="margin-top:46px">
-      <div><h2 class="section-title">${esc(d.sf_steps_t)}</h2><ol class="sf-steps">${(S.steps[currentLang] || S.steps.AZ).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
-      <div><h2 class="section-title">${esc(d.sf_contacts_t)}</h2><div class="sf-contacts">${S.contacts.map(c => `<div><b>${esc(L(c.n))}</b>
-        ${c.tel ? `<a href="tel:${esc(c.tel)}">${esc(c.v)}</a>` : c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.v)}</a>` : `<span>${esc(c.v)}</span>`}<small>${esc(L(c.d))}</small></div>`).join('')}</div></div>
-    </div>
-    ${head(d.sf_legal_t)}<p class="d-desc">${esc(L(S.legal))}</p>
-    <div id="sfSources">${head(d.sf_sources_t)}</div>
-    <ol class="sf-sources">${S.sources.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ol>
-    <p class="demo-note" style="margin-top:18px"><i class="fa-solid fa-circle-info"></i> ${esc(d.sf_disclaimer)}</p>` : ''}
-
-    <div class="cta-band" style="margin-top:40px;background:linear-gradient(110deg,rgba(90,20,14,.95),rgba(180,60,40,.85))"><div><h2>112 · 805</h2><p>${esc(d.sf_cta_d)}</p></div><div class="btns"><a class="btn btn-light" href="tel:112"><i class="fa-solid fa-phone"></i> 112</a><a class="btn btn-light" href="tel:805"><i class="fa-solid fa-phone"></i> 805 ANAMA</a><button class="btn btn-light" onclick="openSupport('emerg')">${esc(d.help_badge)}</button></div></div>`;
-}

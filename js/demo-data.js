@@ -3,7 +3,10 @@
 // Real şirkətlər, qiymətlər və proqramlar deyil. Server qoşulanda bu fayl istifadə olunmur.
 // Demo biznes hesabları (biznes.html üçün), parol hamısında: demo123
 //   qarabag@demo.az · susa@demo.az · zefer@demo.az (tur şirkətləri), dagevi@demo.az (qonaq evi)
+//   usta@demo.az (mini-təcrübələr), aysel@demo.az · murad@demo.az (kep tələbələr — uydurma nümunə profillər)
+//   vito1@demo.az · vito2@demo.az (8 nəfərlik Vito — nümunə elanlar)
 // =====================================================================
+const DEMO_DAY = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const DEMO = {
   businesses: [
     { id: 'biz-demo-qarabag', type: 'tour', name: 'Qarabağ Tur (demo)', city: 'xankendi', email: 'qarabag@demo.az', phone: '+994 50 000 00 01', instagram: '',
@@ -18,7 +21,19 @@ const DEMO = {
         { id: 's1', name: { AZ: 'İkinəfərlik otaq', ENG: 'Double room', RU: 'Двухместный номер' }, price: 60, unit: { AZ: 'gecə', ENG: 'night', RU: 'ночь' }, desc: { AZ: 'Səhər yeməyi daxil', ENG: 'Breakfast included', RU: 'Завтрак включён' } },
         { id: 's2', name: { AZ: 'Ailə otağı (4 nəfər)', ENG: 'Family room (4 people)', RU: 'Семейный номер (4 чел.)' }, price: 95, unit: { AZ: 'gecə', ENG: 'night', RU: 'ночь' }, desc: { AZ: 'Səhər yeməyi daxil', ENG: 'Breakfast included', RU: 'Завтрак включён' } },
         { id: 's3', name: { AZ: 'Ev şam yeməyi', ENG: 'Home-cooked dinner', RU: 'Домашний ужин' }, price: 15, unit: { AZ: 'nəfər', ENG: 'person', RU: 'чел.' }, desc: { AZ: 'Yerli mətbəx', ENG: 'Local cuisine', RU: 'Местная кухня' } }
-      ] }
+      ], hours: '08:00-23:00' },
+    { id: 'biz-demo-usta', type: 'host', name: 'Qarabağ ustaları (demo)', city: 'susa', email: 'usta@demo.az', phone: '+994 50 000 00 05',
+      desc: { AZ: 'Muğam, xalça, mətbəx və təbiət gəzintisi üzrə mini-təcrübələr təşkil edən demo nümunə.', ENG: 'A demo host running mini-experiences: mugham, carpets, cuisine and nature walks.', RU: 'Демо-организатор мини-впечатлений: мугам, ковры, кухня и прогулки на природе.' } },
+    { id: 'biz-demo-aysel', type: 'student', name: 'Aysel (demo)', city: 'susa', email: 'aysel@demo.az', phone: '+994 50 000 00 06', university: 'Qarabağ Universiteti', faculty: 'Turizm', course: '3', languages: ['AZ', 'ENG'],
+      desc: { AZ: 'Nümunə profil. Şuşanın tarixi məhəllələrini gəzməyi və qonaqlarla söhbət etməyi sevirəm.', ENG: 'Sample profile. I love walking the historic quarters of Shusha and chatting with guests.', RU: 'Пример профиля. Люблю гулять по историческим кварталам Шуши и общаться с гостями.' } },
+    { id: 'biz-demo-vito1', type: 'transport', name: 'Vito Bakı–Şuşa (demo)', contactName: 'Nümunə sürücü', city: 'susa', email: 'vito1@demo.az', phone: '+994 50 000 00 08', whatsapp: '+994500000008',
+      vehicle: 'Mercedes-Benz Vito', seats: 8, route: { AZ: 'Bakı → Xankəndi → Şuşa (hər gün səhər)', ENG: 'Baku → Khankendi → Shusha (every morning)', RU: 'Баку → Ханкенди → Шуша (каждое утро)' },
+      desc: { AZ: 'Nümunə elan: nəqliyyat bölməsinin necə görünəcəyini göstərir. Real sürücülər biznes paneldən qeydiyyatdan keçəndən sonra burada görünəcək.', ENG: 'Sample listing showing how the transport section will look. Real drivers will appear here after they register in the business panel.', RU: 'Пример объявления: так будет выглядеть раздел транспорта. Реальные водители появятся после регистрации в бизнес-панели.' } },
+    { id: 'biz-demo-vito2', type: 'transport', name: 'Vito Xankəndi (demo)', contactName: 'Nümunə sürücü', city: 'xankendi', email: 'vito2@demo.az', phone: '+994 50 000 00 09', whatsapp: '+994500000009',
+      vehicle: 'Mercedes-Benz Vito', seats: 8, route: { AZ: 'Xankəndi daxili və Xankəndi ↔ Şuşa, sifarişlə', ENG: 'Within Khankendi and Khankendi ↔ Shusha, on request', RU: 'По Ханкенди и Ханкенди ↔ Шуша, по заказу' },
+      desc: { AZ: 'Nümunə elan. Qrup turları və hava limanı transferi üçün.', ENG: 'Sample listing. For group tours and airport transfers.', RU: 'Пример объявления. Для групповых туров и трансфера из аэропорта.' } },
+    { id: 'biz-demo-murad', type: 'student', name: 'Murad (demo)', city: 'xankendi', email: 'murad@demo.az', phone: '+994 50 000 00 07', university: 'Qarabağ Universiteti', faculty: 'Tarix', course: '2', languages: ['AZ', 'RU'],
+      desc: { AZ: 'Nümunə profil. Xankəndi və ətrafında yol yoldaşlığı edirəm, rus dilində də danışıram.', ENG: 'Sample profile. I accompany visitors in and around Khankendi and also speak Russian.', RU: 'Пример профиля. Сопровождаю гостей по Ханкенди и окрестностям, говорю по-русски.' } }
   ],
 
   // owner: 'azturizm' = bizim gündəlik turlar; başqa id = tur şirkətinin paketi
@@ -58,7 +73,8 @@ const DEMO = {
       includes: { AZ: ['Hotel (1 gecə)', 'Bütün yeməklər', 'Bələdçi', 'Nəqliyyat'], ENG: ['Hotel (1 night)', 'All meals', 'Guide', 'Transport'], RU: ['Отель (1 ночь)', 'Всё питание', 'Гид', 'Транспорт'] },
       excludes: { AZ: ['Bakıdan yol'], ENG: ['Travel from Baku'], RU: ['Дорога из Баку'] },
       meeting: { AZ: 'Xankəndi', ENG: 'Khankendi', RU: 'Ханкенди' },
-      program: [['1-ci gün', 'parks_xankendi', 'xankendi-zefer-parki'], ['1-ci gün', 'landmarks_xankendi', 'xankendi-medeniyyet-merkezi'], ['2-ci gün', 'landmarks_susa', 'susa-susa-qalasi'], ['2-ci gün', 'parks_susa', 'susa-cidir-duzu']] },
+      program: [['1-ci gün', 'parks_xankendi', 'xankendi-zefer-parki'], ['1-ci gün', 'landmarks_xankendi', 'xankendi-medeniyyet-merkezi'], ['2-ci gün', 'landmarks_susa', 'susa-susa-qalasi'], ['2-ci gün', 'parks_susa', 'susa-cidir-duzu']],
+      lastMinute: { date: DEMO_DAY(2), percent: 30, seats: 4 } },
     { id: 'co-susa-weekend', owner: 'biz-demo-susa', city: 'susa', days: 2, hours: '', price: 210, schedule: { AZ: 'Həftəsonları', ENG: 'Weekends', RU: 'По выходным' },
       title: { AZ: 'Şuşa həftəsonu: tarix və musiqi', ENG: 'Shusha weekend: history and music', RU: 'Выходные в Шуше: история и музыка' },
       desc: { AZ: 'İki gün Şuşada: qala, məscidlər, ev-muzeylər və Cıdır düzü. Qonaq evində gecələmə.', ENG: 'Two days in Shusha: the fortress, mosques, house museums and Jidir Plain. Night in a guesthouse.', RU: 'Два дня в Шуше: крепость, мечети, дома-музеи и Джыдыр дюзю. Ночь в гостевом доме.' },
@@ -75,32 +91,44 @@ const DEMO = {
       program: [['1-ci gün', 'parks_xankendi', 'xankendi-zefer-parki'], ['2-ci gün', 'landmarks_susa', 'susa-susa-qalasi'], ['2-ci gün', 'parks_susa', 'susa-cidir-duzu'], ['3-cü gün', 'landmarks_xankendi', 'qirxqiz-dagi']] }
   ],
 
-  // Yol yoldaşı elanları (uydurma adlar). inDays: bu gündən neçə gün sonra başlayır
-  buddies: [
-    { id: 'bp-demo-1', name: 'Aysel (demo)', userEmail: 'demo-aysel@demo.az', fromCity: 'Bakı', city: 'xankendi', inDays: 12, days: 3, people: 3, transport: 'car', budget: 'mid',
-      note: 'Xankəndinə 3 günlük gedirəm, tarixi yerləri gəzib dincəlmək istəyirəm, yol yoldaşı axtarıram.' },
-    { id: 'bp-demo-2', name: 'Murad (demo)', userEmail: 'demo-murad@demo.az', fromCity: 'Gəncə', city: 'susa', inDays: 20, days: 2, people: 1, transport: 'bus', budget: 'low',
-      note: 'Şuşada qala, Cıdır düzü və ev-muzeyləri görmək istəyirəm. Avtobusla gedirəm.' },
-    { id: 'bp-demo-3', name: 'Leyla (demo)', userEmail: 'demo-leyla@demo.az', fromCity: 'Sumqayıt', city: 'both', inDays: 30, days: 4, people: 2, transport: 'share', budget: 'amount', budgetAmount: 300,
-      note: 'Foto çəkməyi sevənlər üçün: Şuşa və Xankəndi, yol xərcini bölüşürük.' }
+  // Mini-təcrübələr (kind: 'experience'). Qiymətlər təxminidir, ustalarla razılaşdırılmalıdır.
+  experiences: [
+    { id: 'ex-mugam', kind: 'experience', owner: 'biz-demo-usta', city: 'susa', durationH: 1.5, price: 25, seats: 12, language: 'AZ, EN',
+      title: { AZ: 'Muğam axşamı, çay süfrəsi ilə', ENG: 'Mugham evening with tea', RU: 'Вечер мугама с чаепитием' },
+      desc: { AZ: 'Canlı muğam ifası və Qarabağ çay süfrəsi. İfaçılar muğamın quruluşu haqqında qısa danışır.', ENG: 'Live mugham performance with a Karabakh tea table. The musicians briefly explain how mugham is built.', RU: 'Живое исполнение мугама и карабахское чаепитие. Музыканты кратко рассказывают о строении мугама.' },
+      includes: { AZ: ['Canlı ifa', 'Çay və şirniyyat'], ENG: ['Live performance', 'Tea and sweets'], RU: ['Живое исполнение', 'Чай и сладости'] },
+      meeting: { AZ: 'Şuşa, mərkəzi meydan', ENG: 'Shusha, central square', RU: 'Шуша, центральная площадь' },
+      cancel: { AZ: '24 saat əvvələ qədər pulsuz ləğv', ENG: 'Free cancellation up to 24 hours before', RU: 'Бесплатная отмена за 24 часа' }, schedule: { AZ: 'Cümə və şənbə, 19:00', ENG: 'Fri and Sat, 19:00', RU: 'Пт и Сб, 19:00' }, program: [] },
+    { id: 'ex-carpet', kind: 'experience', owner: 'biz-demo-usta', city: 'susa', durationH: 2, price: 30, seats: 6, language: 'AZ, RU',
+      title: { AZ: 'Xalça toxumağa giriş', ENG: 'Introduction to carpet weaving', RU: 'Введение в ковроткачество' },
+      desc: { AZ: 'Usta ilə dəzgah arxasında ilk düyünlər, Qarabağ xalçalarının naxışları haqqında söhbət.', ENG: 'Your first knots at the loom with a master, and a talk about Karabakh carpet patterns.', RU: 'Первые узелки за станком с мастером и рассказ об узорах карабахских ковров.' },
+      includes: { AZ: ['Materiallar', 'Kiçik suvenir'], ENG: ['Materials', 'Small souvenir'], RU: ['Материалы', 'Небольшой сувенир'] },
+      meeting: { AZ: 'Rezervdən sonra göndəriləcək', ENG: 'Sent after booking', RU: 'Сообщается после бронирования' },
+      cancel: { AZ: '24 saat əvvələ qədər pulsuz ləğv', ENG: 'Free cancellation up to 24 hours before', RU: 'Бесплатная отмена за 24 часа' }, schedule: { AZ: 'Hər gün, 11:00', ENG: 'Daily, 11:00', RU: 'Ежедневно, 11:00' }, program: [] },
+    { id: 'ex-cooking', kind: 'experience', owner: 'biz-demo-usta', city: 'susa', durationH: 3, price: 40, seats: 8, language: 'AZ, EN, RU',
+      title: { AZ: 'Qarabağ mətbəxi dərsi və nahar', ENG: 'Karabakh cooking class and lunch', RU: 'Урок карабахской кухни и обед' },
+      desc: { AZ: 'Yerli aşpazla birlikdə ənənəvi yeməklər hazırlayır, sonra birlikdə nahar edirsiniz.', ENG: 'Cook traditional dishes with a local chef, then sit down to lunch together.', RU: 'Готовите традиционные блюда с местным поваром, затем вместе обедаете.' },
+      includes: { AZ: ['Ərzaq', 'Nahar', 'Reseptlər'], ENG: ['Ingredients', 'Lunch', 'Recipes'], RU: ['Продукты', 'Обед', 'Рецепты'] },
+      meeting: { AZ: 'Rezervdən sonra göndəriləcək', ENG: 'Sent after booking', RU: 'Сообщается после бронирования' },
+      cancel: { AZ: '48 saat əvvələ qədər pulsuz ləğv', ENG: 'Free cancellation up to 48 hours before', RU: 'Бесплатная отмена за 48 часов' }, schedule: { AZ: 'Çərşənbə və bazar, 12:00', ENG: 'Wed and Sun, 12:00', RU: 'Ср и Вс, 12:00' }, program: [] },
+    { id: 'ex-nature', kind: 'experience', owner: 'biz-demo-usta', city: 'susa', durationH: 2, price: 20, seats: 10, language: 'AZ, EN', nature: true,
+      title: { AZ: 'Bələdçi ilə təbiət və foto gəzintisi', ENG: 'Guided nature and photo walk', RU: 'Прогулка на природе и фото с гидом' },
+      desc: { AZ: 'Cıdır düzü ətrafında rəsmi icazəli marşrutla gəzinti və mənzərə fotoları üçün məsləhətlər.', ENG: 'A walk on an officially permitted route around Jidir Plain with tips for landscape photos.', RU: 'Прогулка по официально разрешённому маршруту у Джыдыр дюзю и советы по пейзажной съёмке.' },
+      includes: { AZ: ['Bələdçi', 'Foto məsləhətləri'], ENG: ['Guide', 'Photo tips'], RU: ['Гид', 'Советы по съёмке'] },
+      meeting: { AZ: 'Cıdır düzü, giriş', ENG: 'Jidir Plain, entrance', RU: 'Джыдыр дюзю, вход' },
+      cancel: { AZ: 'Pis havada pulsuz ləğv', ENG: 'Free cancellation in bad weather', RU: 'Бесплатная отмена в плохую погоду' }, schedule: { AZ: 'Hər gün, 16:00 (aprel–oktyabr)', ENG: 'Daily, 16:00 (April–October)', RU: 'Ежедневно, 16:00 (апрель–октябрь)' }, program: [['16:00', 'parks_susa', 'susa-cidir-duzu']] }
   ],
 
-  // "Bu gün" bölməsi (uydurma nümunələr). Vaxtı keçəndə API.init tarixləri yeniləyir ki, demo boş qalmasın.
-  // from/to: Bakı vaxtı ilə saat; hours: indidən neçə saat etibarlıdır
-  events: [
-    { id: 'ev-demo-1', city: 'susa', type: 'exhibition', from: '10:00', to: '20:00', price: 0, venue: 'Şuşa', source: 'Demo nümunə',
-      title: { AZ: 'Rəsm sərgisi (demo)', ENG: 'Painting exhibition (demo)', RU: 'Выставка живописи (демо)' } },
-    { id: 'ev-demo-2', city: 'xankendi', type: 'concert', from: '19:00', to: '21:00', price: 10, venue: 'Xankəndi', source: 'Demo nümunə',
-      title: { AZ: 'Muğam axşamı (demo)', ENG: 'Mugham evening (demo)', RU: 'Вечер мугама (демо)' } }
-  ],
-  roadAlerts: [
-    { id: 'ra-demo-1', city: 'susa', type: 'fog', hours: 24, source: 'Demo nümunə',
-      title: { AZ: 'Dağ yolunda duman (demo)', ENG: 'Fog on the mountain road (demo)', RU: 'Туман на горной дороге (демо)' },
-      desc: { AZ: 'Bu, real xəbər deyil: yol xəbərinin necə göründüyünü göstərən nümunədir.', ENG: 'Not a real alert: an example of how road news looks.', RU: 'Это не реальное сообщение, а пример того, как выглядят новости о дорогах.' } },
-    { id: 'ra-demo-2', city: 'xankendi', type: 'repair', hours: 24, source: 'Demo nümunə',
-      title: { AZ: 'Yolda təmir işləri (demo)', ENG: 'Road works (demo)', RU: 'Ремонт дороги (демо)' },
-      desc: { AZ: 'Bu, real xəbər deyil: yol xəbərinin necə göründüyünü göstərən nümunədir.', ENG: 'Not a real alert: an example of how road news looks.', RU: 'Это не реальное сообщение, а пример того, как выглядят новости о дорогах.' } }
+  // Pop-up kampaniya nümunəsi (admin paneldən dəyişdirilir və ya söndürülür)
+  popups: [
+    { id: 'pp-demo-deals', active: true, every: 'day', link: '#/tours?tab=deals', image: 'images/hero.jpg',
+      title: { AZ: 'Son an turları: 50%-ə qədər endirim', ENG: 'Last-minute tours: up to 50% off', RU: 'Горящие туры: скидки до 50%' },
+      text: { AZ: 'Tur şirkətləri boş qalan yerləri başlamağa 1–3 gün qalmış endirimlə satır. Yerlər məhduddur!', ENG: 'Tour companies sell their last free seats at a discount 1–3 days before departure. Limited seats!', RU: 'Турфирмы продают оставшиеся места со скидкой за 1–3 дня до начала. Мест мало!' },
+      btn: { AZ: 'Endirimlərə bax', ENG: 'See the deals', RU: 'Смотреть скидки' } }
   ],
 
-  zones: []
+  news: [
+    { id: 'n-demo-1', kind: 'event', city: 'susa', title: { AZ: 'DEMO: Muğam axşamı', ENG: 'DEMO: Mugham evening', RU: 'ДЕМО: Вечер мугама' }, place: 'Şuşa', price: '', startAt: null, source: 'Demo', demo: true },
+    { id: 'n-demo-2', kind: 'road', city: 'xankendi', title: { AZ: 'DEMO: Səhər saatlarında dumanlı ola bilər', ENG: 'DEMO: Possible fog in the morning', RU: 'ДЕМО: Утром возможен туман' }, desc: { AZ: 'Bu, nümunə xəbərdir.', ENG: 'This is a sample notice.', RU: 'Это пример новости.' }, source: 'Demo', demo: true }
+  ]
 };
