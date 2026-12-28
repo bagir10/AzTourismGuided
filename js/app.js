@@ -28,12 +28,22 @@ const CAT_TYPES = [
   { k: 'parks', icon: 'fa-tree', t: 'cat_parks' },
   { k: 'beauty', icon: 'fa-scissors', t: 'cat_beauty' }
 ];
-['xankendi', 'susa'].forEach(c => CAT_TYPES.forEach(t => { if (!categoryData[t.k + '_' + c]) categoryData[t.k + '_' + c] = []; }));
-
-// Podyumpark saytdan çıxarılıb; admin paneldə gizlədilənlər görünmür
-if (categoryData.parks_xankendi) categoryData.parks_xankendi = categoryData.parks_xankendi.filter(x => x.id !== 'podyumpark-xankendi');
-Object.keys(categoryData).forEach(k => { categoryData[k] = (categoryData[k] || []).filter(x => !x.hidden); });
-(function () { const zp = (categoryData.parks_xankendi || []).find(x => x.id === 'xankendi-zefer-parki'); if (zp && !zp.img) { zp.img = 'images/zefer-parki.jpg'; zp.gallery = ['images/zefer-parki.jpg']; } })();
+// Məkan datası hazırlanır: açılışda (data.js) və serverdən yüklənəndən sonra (API.loadPlaces) eyni qaydalarla
+const fixImgPath = p => typeof p === 'string' ? p.replace(/^(\.\/)?images\//, 'images/') : p;
+function normalizePlaces() {
+  ['xankendi', 'susa'].forEach(c => CAT_TYPES.forEach(t => { if (!categoryData[t.k + '_' + c]) categoryData[t.k + '_' + c] = []; }));
+  // Podyumpark saytdan çıxarılıb; admin paneldə gizlədilənlər görünmür
+  categoryData.parks_xankendi = categoryData.parks_xankendi.filter(x => x.id !== 'podyumpark-xankendi');
+  Object.keys(categoryData).forEach(k => { categoryData[k] = (categoryData[k] || []).filter(x => !x.hidden); });
+  const zp = (categoryData.parks_xankendi || []).find(x => x.id === 'xankendi-zefer-parki'); if (zp && !zp.img) { zp.img = 'images/zefer-parki.jpg'; zp.gallery = ['images/zefer-parki.jpg']; }
+  // Şəkillər images/ qovluğundadır; data fayllarında köhnə "images/" yolu qalıb, onu avtomatik düzəldirik
+  Object.values(categoryData).forEach(list => list.forEach(it => { if (it.img) it.img = fixImgPath(it.img); if (Array.isArray(it.gallery)) it.gallery = it.gallery.map(fixImgPath); }));
+  // Məkan koordinatları (js/geo-data.js, OpenStreetMap). Admin və ya biznes panelindən yazılan lat/lng üstündür.
+  if (typeof PLACE_GEO !== 'undefined') Object.entries(categoryData).forEach(([cat, list]) => list.forEach(it => {
+    const g = PLACE_GEO[cat + '|' + it.id]; if (g && !(it.lat && it.lng)) { it.lat = g[0]; it.lng = g[1]; }
+  }));
+}
+normalizePlaces();
 
 // Təsdiqlənmiş bizneslər (otel, qonaq evi, restoran) saytda məkan kimi görünür
 function mergeBusinesses(list) {
@@ -64,13 +74,6 @@ function tourAsItem(t) {
   return { id: t.id, img: fixImgPath(t.cover) || (it ? itemImg(it) : ''), gallery: t.gallery || [], name: t.title, short: t.desc, desc: t.desc, phones: ownerPhone(t) ? [ownerPhone(t)] : [], tour: t };
 }
 function ownerPhone(t) { const b = allBiz.find(x => x.id === t.owner); return b ? b.phone : ''; }
-// Şəkillər images/ qovluğundadır; data fayllarında köhnə "images/" yolu qalıb, onu avtomatik düzəldirik
-const fixImgPath = p => typeof p === 'string' ? p.replace(/^(\.\/)?images\//, 'images/') : p;
-Object.values(categoryData).forEach(list => (list || []).forEach(it => { if (it.img) it.img = fixImgPath(it.img); if (Array.isArray(it.gallery)) it.gallery = it.gallery.map(fixImgPath); }));
-// Məkan koordinatları (js/geo-data.js, OpenStreetMap). Admin və ya biznes panelindən yazılan lat/lng üstündür.
-if (typeof PLACE_GEO !== 'undefined') Object.entries(categoryData).forEach(([cat, list]) => (list || []).forEach(it => {
-  const g = PLACE_GEO[cat + '|' + it.id]; if (g && !(it.lat && it.lng)) { it.lat = g[0]; it.lng = g[1]; }
-}));
 const itemImg = it => fixImgPath(it.img) || ('images/' + it.id + '-1.jpg');
 
 // Şəkli olmayan məkan: süni (Sİ və ya cizgi) şəkil göstərmirik, sadə "şəkil tezliklə" kartı göstəririk
@@ -732,7 +735,8 @@ function applyLanguage() {
   const dict = T();
   document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (dict[k]) el.innerText = dict[k]; });
   document.getElementById('mapSearch').placeholder = dict.map_search;
-  if (AU.id && document.getElementById('audioModal').classList.contains('active')) renderAudio();
+  // audio.js yüklənməsə də səhifə işləsin (AU const-dur, window.AU kimi görünmür)
+  if (typeof AU !== 'undefined' && AU.id && document.getElementById('audioModal').classList.contains('active')) renderAudio();
   document.getElementById('supportInput').placeholder = dict.sup_ph;
 }
 
@@ -753,6 +757,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   try { const t = localStorage.getItem('azturizm_theme'); if (t) setTheme(t); } catch (e) {}
   try { const l = localStorage.getItem('azturizm_lang'); if (l && translations[l]) currentLang = l; } catch (e) {}
   try { await API.init(); } catch (e) {}
+  try { await API.loadPlaces(); } catch (e) { console.error('Məkanlar yüklənmədi:', e); }
+  normalizePlaces();
   try { allBiz = await API.publicBusinesses(); mergeBusinesses(allBiz); } catch (e) { allBiz = []; }
   try { const ts = await API.publicTours(); allTours = ts.filter(t => t.kind !== 'experience'); allExps = ts.filter(t => t.kind === 'experience'); } catch (e) { allTours = []; allExps = []; }
   try { allCompanions = await API.publicCompanions(); } catch (e) { allCompanions = []; }

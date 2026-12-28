@@ -6,9 +6,9 @@ const path = require('path');
 const express = require('express');
 const config = require('./config');
 
-// Yalnız bu fayllar açıqdır (backend/, .env və digər fayllar heç vaxt paylanmır)
-const FILES = ['index.html', 'admin.html', 'biznes.html', 'css/style.css', 'css/panel.css', 'js/app.js', 'js/booking.js', 'js/features.js',
-  'js/i18n.js', 'js/google-auth.js', 'js/tour-form.js', 'js/data.js', 'js/data-susa.js', 'js/store.js', 'js/demo-data.js', 'js/zones-data.js', 'js/geo-data.js', 'js/map.js', 'js/buddy.js', 'js/today.js'];
+// Yalnız bu fayllar və js/, css/, images/ qovluqları açıqdır (backend/, docs/, .env və digər fayllar heç vaxt paylanmır)
+const FILES = ['index.html', 'admin.html', 'biznes.html', 'sw.js'];
+const DIRS = ['js', 'css', 'images'];
 
 // Brauzerə yalnız publishable (anon) açar verilə bilər
 function publicKey() {
@@ -41,6 +41,7 @@ module.exports = function frontend() {
   router.get('/js/data-susa.js', script('// məkanlar /v1/places-dən yüklənir\n'));
   router.get('/', (req, res) => res.sendFile(path.join(config.frontendDir, 'index.html')));
   FILES.forEach(f => router.get('/' + f, (req, res) => res.sendFile(path.join(config.frontendDir, f))));
-  router.use('/images', express.static(path.join(config.frontendDir, 'images')));
+  // api.js, config.js, data.js və data-susa.js yuxarıdakı yollarda cavablanır, bura çatmır
+  DIRS.forEach(d => router.use('/' + d, express.static(path.join(config.frontendDir, d), { index: false })));
   return router;
 };

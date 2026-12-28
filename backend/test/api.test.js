@@ -309,49 +309,56 @@ test('bu gün: tədbirlər, yol xəbərləri, vaxtı keçənlər, iş saatı', a
   assert.equal((await call('PUT', url, { hours: null }, admin)).data.hours, null);
 });
 
-test('bu gün: hava məsləhəti, qiymətləndirmə və açıq məkan hesablaması (js/today.js)', () => {
-  const vm = require('node:vm'), ctx = vm.createContext({});
+test('bu gün: iş saatı və hava məsləhəti (js/today.js)', () => {
+  const vm = require('node:vm'), ctx = vm.createContext({ now: 0 });
+  // Səhifənin qlobalları: lüğət açarın özünü qaytarır, "indi" isə testdən verilir
+  vm.runInContext('Date = class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } };'
+    + 'const T = () => new Proxy({}, { get: (_, k) => k }), fmt = s => s;', ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'today.js'), 'utf8'), ctx);
-  const plain = x => JSON.parse(JSON.stringify(x)); // başqa vm kontekstinin massivləri
-  const baku = s => Date.parse(s + ':00+04:00');
-  const week = ['', '09:00-18:00', '09:00-18:00', '09:00-18:00', '10:00-02:00', '00:00-24:00', '']; // 21.12.2026 bazar ertəsidir
-  const state = s => { const r = ctx.placeStatus(week, baku(s)); return [r.state, r.opens || r.closes].filter(Boolean).join(' '); };
-  assert.equal(state('2026-12-21T12:00'), 'closed');
-  assert.equal(state('2026-12-22T08:59'), 'later 09:00');
-  assert.equal(state('2026-12-22T09:00'), 'open 18:00');
-  assert.equal(state('2026-12-22T18:00'), 'closed');
-  assert.equal(state('2026-12-25T23:30'), 'open 02:00');
-  assert.equal(state('2026-12-26T12:00'), 'open 24:00');
-  assert.equal(state('2026-12-27T01:00'), 'closed');
-  assert.equal(ctx.placeStatus(['', '', '', '', '20:00-03:00', '', ''], baku('2026-12-26T02:59')).state, 'open'); // cümə gecəsindən keçir
-  assert.equal(ctx.placeStatus(null, 0).state, 'unknown');
-  assert.equal(ctx.placeStatus(['', '', '', '', '', '', ''], 0).state, 'unknown');
+  const at = s => { ctx.now = new Date(s).getTime(); };
+  const open = (hours, time) => { at('2026-05-20T' + time); const r = ctx.openState(hours); return r && r.open; };
+  assert.equal(open('09:00-18:00', '08:59'), false);
+  assert.equal(open('09:00-18:00', '09:00'), true);
+  assert.equal(open('09:00-18:00', '18:00'), false);
+  assert.equal(open('10:00-02:00', '01:30'), true); // gecəyarısından keçir
+  assert.equal(open('10:00-02:00', '02:00'), false);
+  assert.equal(open('24/7', '04:00'), true);
+  for (const bad of [null, '', 'hər gün']) assert.equal(open(bad, '12:00'), null);
 
-  // temp(saat) və dəyişikliklərlə süni proqnoz; ölçmə 10:00-dadır
-  const weather = (temp, patch = {}, hour = 10) => {
-    const time = [], n = 48, pad = x => String(x).padStart(2, '0');
-    for (let i = 0; i < n; i++) time.push(`2026-05-${20 + Math.floor(i / 24)}T${pad(i % 24)}:00`);
-    const fill = v => time.map((t, i) => (typeof v === 'function' ? v(i % 24) : v));
-    const o = { code: 0, prob: 0, wind: 5, gust: 10, ...patch };
-    return ctx.parseWeather({
-      current: { time: `2026-05-20T${pad(hour)}:00`, temperature_2m: temp(hour), apparent_temperature: temp(hour), weather_code: 0, wind_speed_10m: 5, wind_gusts_10m: 10, is_day: hour < 20 ? 1 : 0 },
-      hourly: { time, temperature_2m: fill(temp), weather_code: fill(o.code), precipitation_probability: fill(o.prob), precipitation: fill(0), wind_speed_10m: fill(o.wind), wind_gusts_10m: fill(o.gust), is_day: fill(1) }
-    }, baku(`2026-05-20T${pad(hour)}:20`));
+  const advice = ({ temp = () => 20, prob = 0, code = 0, wind = 5 } = {}) => {
+    at('2026-05-20T10:00');
+    const hours = Array.from({ length: 24 }, (_, h) => h);
+    const w = { current: { temperature_2m: temp(10), weather_code: code, wind_speed_10m: wind },
+      hourly: { time: hours.map(h => `2026-05-20T${String(h).padStart(2, '0')}:00`), temperature_2m: hours.map(temp), precipitation_probability: hours.map(() => prob), weather_code: hours.map(() => code) } };
+    const r = ctx.weatherAdvice(w);
+    return [r.tips.map(x => x[1]).join(' '), r.rainy];
   };
-  const check = (w, advice, verdict, kind) => assert.deepEqual([plain(ctx.weatherAdvice(w)), ctx.dayVerdict(w, []), ctx.pickKind(w)], [advice, verdict, kind]);
-  const mild = () => 20;
-  check(weather(mild), ['fine'], 'good', 'outdoor');
-  check(weather(h => (h >= 18 ? 11 : 20)), ['jacket'], 'good', 'outdoor');
-  check(weather(mild, { code: h => (h === 15 ? 61 : 0), prob: 80 }), ['umbrella'], 'caution', 'indoor');
-  check(weather(mild, { code: 61, prob: 10 }), ['fine'], 'good', 'outdoor'); // ehtimal azdır
-  check(weather(mild, { wind: 35 }), ['wind'], 'caution', 'indoor');
-  check(weather(mild, { code: 95, prob: 90 }), ['storm', 'umbrella'], 'bad', 'indoor');
-  check(weather(() => -2, { code: 73, prob: 90 }), ['ice', 'snow', 'cold'], 'caution', 'indoor');
-  check(weather(mild, {}, 21), ['fine'], 'good', 'evening');
-  assert.equal(weather(mild).hours[0].time, '2026-05-20T10:00');
-  assert.equal(weather(mild, {}, 23).hours.length, 12); // gecəyarısından sonrakı saatlar da var
-  assert.equal(ctx.dayVerdict(weather(mild), [{ type: 'closed' }]), 'caution');
-  assert.equal(ctx.dayVerdict(weather(mild), [{ type: 'closed', demo: true }]), 'good'); // demo xəbər nəticəyə təsir etmir
+  assert.deepEqual(advice(), ['adv_good', false]);
+  assert.deepEqual(advice({ temp: h => (h >= 18 ? 8 : 20) }), ['adv_cold', false]);
+  assert.deepEqual(advice({ prob: 80, code: 61 }), ['adv_rain', true]);
+  assert.deepEqual(advice({ wind: 35 }), ['adv_wind', false]);
+  assert.deepEqual(advice({ code: 45 }), ['adv_fog', false]);
+  assert.deepEqual(advice({ temp: () => -2, code: 73 }), ['adv_cold adv_ice', true]);
+  assert.deepEqual(advice({ temp: () => 30 }), ['adv_hot', false]);
+});
+
+test('kep tələbələr, nəqliyyat və ana səhifə endpoint-ləri', async () => {
+  for (const [url, empty] of [['companions', []], ['transport', []], ['blog', []], ['stories', []], ['popup', null]]) {
+    const r = await call('GET', '/v1/' + url);
+    assert.deepEqual([r.status, r.data], [200, empty], url);
+  }
+  // Tələbə bileti və e-poçt sayta çıxmır; sürücünün adı elanda qalır
+  const { bizObject } = require('../src/services/catalog');
+  const row = type => ({ id: 'x', type, status: 'approved', email: 'x@x.az', created: 1, data: { name: 'X', contactName: 'Ad', ticket: 'bilet.jpg' } });
+  assert.deepEqual(bizObject(row('student'), { isPublic: true }), { name: 'X', id: 'x', type: 'student', status: 'approved', created: 1 });
+  assert.equal(bizObject(row('transport'), { isPublic: true }).contactName, 'Ad');
+  assert.equal(bizObject(row('student')).ticket, 'bilet.jpg');
+
+  // Karuselə yalnız 4–5 ulduzlu və kifayət qədər uzun rəylər düşür
+  const u = (await db.one(db.from('users').select('id').eq('email', 'murad@t.az'))).id;
+  const rev = (id, rating, text) => ({ id, cat_key: 'parks_susa', place_id: 'susa-cidir-duzu', user_id: u, name: 'Murad', rating, text, created: 1 });
+  await db.run(db.from('reviews').insert([rev('tm1', 5, 'Mənzərə çox gözəldir, mütləq gedin'), rev('tm2', 5, 'Əla'), rev('tm3', 2, 'Çox uzun, amma narazı bir rəydir')]));
+  assert.deepEqual((await call('GET', '/v1/testimonials')).data, [{ id: 'tm1', key: 'parks_susa|susa-cidir-duzu', name: 'Murad', rating: 5, text: 'Mənzərə çox gözəldir, mütləq gedin', date: 1 }]);
 });
 
 test('HTML və CSS-dəki bütün yerli yollar mövcuddur və paylanır', async () => {
@@ -375,6 +382,11 @@ test('HTML və CSS-dəki bütün yerli yollar mövcuddur və paylanır', async (
 });
 
 test('frontend paylanır, gizli fayllar paylanmır', async () => {
+  for (const f of ['sw.js', ...fs.readdirSync(path.join(__dirname, '..', '..', 'js')).map(x => 'js/' + x)]) {
+    const r = await call('GET', '/' + f);
+    assert.equal(r.status, 200, f);
+    assert.match(r.headers.get('content-type'), /^(text|application)\/javascript/, f);
+  }
   assert.match((await call('GET', '/js/api.js')).data, /const API_BASE = '\/v1';/);
   assert.match((await call('GET', '/js/data.js')).data, /const categoryData = \{\};/);
   assert.match((await call('GET', '/js/config.js')).data, /const AI_ENDPOINT = '\/v1\/ai\/ask';/);

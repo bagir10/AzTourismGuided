@@ -173,6 +173,11 @@ const API = {
     AZT.set(AZT.K.seeded, true);
   },
 
+  // Server rejimində data.js boş göndərilir, məkanlar serverdən gəlir. Test rejimində data.js işləyir.
+  async loadPlaces() {
+    if (API.live) Object.assign(categoryData, await API.req('GET', '/places'));
+  },
+
   // Profil məlumatı (ad, telefon)
   async updateMe(patch) {
     if (API.live) return API.req('PATCH', '/auth/me', patch);

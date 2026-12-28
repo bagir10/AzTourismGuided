@@ -4,10 +4,12 @@ const db = require('../db');
 function bizObject(row, { isPublic = false } = {}) {
   if (!row) return null;
   const b = { ...row.data, id: row.id, type: row.type, status: row.status, email: row.email, created: row.created };
-  if (isPublic) { delete b.email; delete b.contactName; }
+  // ticket: tələbə bileti, yalnız adminə görünür. Sürücünün adı isə elanda göstərilir
+  if (isPublic) { delete b.email; delete b.ticket; if (b.type !== 'transport') delete b.contactName; }
   return b;
 }
 const approvedBusinesses = () => db.all(() => db.from('businesses').select('*').eq('status', 'approved').order('created').order('id'));
+const publicByType = async type => (await approvedBusinesses()).filter(r => r.type === type).map(r => bizObject(r, { isPublic: true }));
 const findBusiness = id => db.one(db.from('businesses').select('*').eq('id', id));
 
 function tourObject(row) {
@@ -42,4 +44,4 @@ async function findPlace(catKey, id) {
   return r ? { ...r.data, id: r.id } : null;
 }
 
-module.exports = { bizObject, approvedBusinesses, findBusiness, tourObject, findTour, listTours, publicTours, placesByCategory, findPlace };
+module.exports = { bizObject, approvedBusinesses, publicByType, findBusiness, tourObject, findTour, listTours, publicTours, placesByCategory, findPlace };

@@ -8,6 +8,10 @@ const ADMIN_EMAILS = ['admin@azturizm.az'];
 // Boşdursa: Admin paneldə yazılmış Gemini açarı (yalnız test) və ya daxili köməkçi işləyir.
 const AI_ENDPOINT = '';
 
+// Google ilə giriş (js/google-auth.js). Açarı backend öz .env faylından yazır; bura yalnız publishable açar yazıla bilər.
+const SUPABASE_URL = 'https://nnblttlpmpgqataooeql.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = '';
+
 // ---- Xəritə (Google Maps, saytın içində) ----
 // Boş qalsa açarsız embed işləyir. Rəsmi Maps Embed API üçün Google Cloud-da açar yaradın,
 // onu yalnız saytın domeninə məhdudlaşdırın və bura yazın.
