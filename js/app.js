@@ -1,11 +1,11 @@
 // =====================================================================
-// AzTurizm Guide — əsas tətbiq: vəziyyət, köməkçilər, naviqasiya,
+// AzTourism Guide — əsas tətbiq: vəziyyət, köməkçilər, naviqasiya,
 // ana səhifə, kəşf et, detal, rəylər, giriş, dəstək, dil/tema.
 // =====================================================================
 let currentLang = 'AZ';
 let currentUser = null, isLoggedIn = false;
 let currentPageId = 'p_home', currentDetail = null;
-let routeItems = [], favs = [], allTours = [], allBiz = [];
+let routeItems = [], favs = [], allTours = [], allBiz = [], allTransport = [];
 let authMode = 'register', afterLogin = null, revStars = 0;
 try { routeItems = JSON.parse(localStorage.getItem('azturizm_route')) || []; } catch (e) {}
 
@@ -28,16 +28,12 @@ const CAT_TYPES = [
   { k: 'parks', icon: 'fa-tree', t: 'cat_parks' },
   { k: 'beauty', icon: 'fa-scissors', t: 'cat_beauty' }
 ];
-// Məkan datası yükləndikdən sonra (data.js və ya server) eyni qaydalarla hazırlanır
-function normalizePlaces() {
-  ['xankendi', 'susa'].forEach(c => CAT_TYPES.forEach(t => { if (!categoryData[t.k + '_' + c]) categoryData[t.k + '_' + c] = []; }));
-  // Podyumpark saytdan çıxarılıb; admin paneldə gizlədilənlər görünmür
-  if (categoryData.parks_xankendi) categoryData.parks_xankendi = categoryData.parks_xankendi.filter(x => x.id !== 'podyumpark-xankendi');
-  Object.keys(categoryData).forEach(k => { categoryData[k] = (categoryData[k] || []).filter(x => !x.hidden); });
-  const zp = (categoryData.parks_xankendi || []).find(x => x.id === 'xankendi-zefer-parki');
-  if (zp && !zp.img) { zp.img = 'images/zefer-parki.jpg'; zp.gallery = ['images/zefer-parki.jpg']; }
-}
-normalizePlaces();
+['xankendi', 'susa'].forEach(c => CAT_TYPES.forEach(t => { if (!categoryData[t.k + '_' + c]) categoryData[t.k + '_' + c] = []; }));
+
+// Podyumpark saytdan çıxarılıb; admin paneldə gizlədilənlər görünmür
+if (categoryData.parks_xankendi) categoryData.parks_xankendi = categoryData.parks_xankendi.filter(x => x.id !== 'podyumpark-xankendi');
+Object.keys(categoryData).forEach(k => { categoryData[k] = (categoryData[k] || []).filter(x => !x.hidden); });
+(function () { const zp = (categoryData.parks_xankendi || []).find(x => x.id === 'xankendi-zefer-parki'); if (zp && !zp.img) { zp.img = 'images/zefer-parki.jpg'; zp.gallery = ['images/zefer-parki.jpg']; } })();
 
 // Təsdiqlənmiş bizneslər (otel, qonaq evi, restoran) saytda məkan kimi görünür
 function mergeBusinesses(list) {
@@ -57,55 +53,33 @@ function mergeBusinesses(list) {
 // Hər hansı açar üzrə obyekt: "kat|id", "tours|id"
 function getEntity(catKey, id) {
   if (catKey === 'tours') { const t = allTours.find(x => x.id === id); return t ? tourAsItem(t) : null; }
+  if (catKey === 'experiences') { const t = allExps.find(x => x.id === id); return t ? expAsItem(t) : null; }
+  if (catKey === 'companions') { const b = allCompanions.find(x => x.id === id); return b ? companionAsItem(b) : null; }
   return (categoryData[catKey] || []).find(x => x.id === id) || null;
 }
 const findItem = getEntity;
 function tourAsItem(t) {
   const first = (t.program || [])[0];
   const it = first ? getEntity(first[1], first[2]) : null;
-  return { id: t.id, img: t.cover || (it ? itemImg(it) : ''), gallery: t.gallery || [], name: t.title, short: t.desc, desc: t.desc, phones: ownerPhone(t) ? [ownerPhone(t)] : [], tour: t };
+  return { id: t.id, img: fixImgPath(t.cover) || (it ? itemImg(it) : ''), gallery: t.gallery || [], name: t.title, short: t.desc, desc: t.desc, phones: ownerPhone(t) ? [ownerPhone(t)] : [], tour: t };
 }
 function ownerPhone(t) { const b = allBiz.find(x => x.id === t.owner); return b ? b.phone : ''; }
-const itemImg = it => it.img || ('images/' + it.id + '-1.jpg');
+// Şəkillər images/ qovluğundadır; data fayllarında köhnə "images/" yolu qalıb, onu avtomatik düzəldirik
+const fixImgPath = p => typeof p === 'string' ? p.replace(/^(\.\/)?images\//, 'images/') : p;
+Object.values(categoryData).forEach(list => (list || []).forEach(it => { if (it.img) it.img = fixImgPath(it.img); if (Array.isArray(it.gallery)) it.gallery = it.gallery.map(fixImgPath); }));
+// Məkan koordinatları (js/geo-data.js, OpenStreetMap). Admin və ya biznes panelindən yazılan lat/lng üstündür.
+if (typeof PLACE_GEO !== 'undefined') Object.entries(categoryData).forEach(([cat, list]) => (list || []).forEach(it => {
+  const g = PLACE_GEO[cat + '|' + it.id]; if (g && !(it.lat && it.lng)) { it.lat = g[0]; it.lng = g[1]; }
+}));
+const itemImg = it => fixImgPath(it.img) || ('images/' + it.id + '-1.jpg');
 
-// ---- Şəkilsiz məkanlar üçün illüstrasiya ----
-function placeholderKind(catKey, id) {
-  const cat = String(catKey);
-  const item = (categoryData[cat] || []).find(x => x.id === id);
-  const n = item && item.name ? String(item.name.AZ || '').toLocaleLowerCase('az') : '';
-  if (cat.startsWith('restaurants')) return /kafe|kofee|cafe|çay|şirniyyat|lounge/.test(n) ? 'cafe' : 'restaurant';
-  if (cat.startsWith('hotels') || cat.startsWith('guesthouses')) return 'hotel';
-  if (cat.startsWith('beauty')) return 'beauty';
-  if (/dağ/.test(n)) return 'mountain';
-  if (/kurqan/.test(n)) return 'mound';
-  if (/karvansara|məscid|qala|bürc|saray|hamam|kilsə|ev/.test(n)) return 'historic';
-  if (cat.startsWith('parks') || /bağ|düz|park/.test(n)) return 'park';
-  if (/mərkəz/.test(n)) return 'modern';
-  return 'historic';
-}
-const AI_NAMES = { restaurant: ['restaurant', 'restoran'], cafe: ['cafe', 'kafe', 'cay-evi'], hotel: ['hotel', 'otel'], beauty: ['beauty', 'gozellik'], mountain: ['mountain', 'dag'], mound: ['mound', 'kurqan'], historic: ['historic', 'tarixi'], park: ['park'], modern: ['modern', 'biznes'] };
-function imgFallback(el, catKey, id) {
-  const names = [];
-  (AI_NAMES[placeholderKind(catKey, id)] || []).forEach(n => ['ai/', ''].forEach(dir => ['jpg', 'png', 'jpeg', 'webp'].forEach(ext => names.push('images/' + dir + n + '.' + ext))));
-  const i = Number(el.dataset.step || 0);
-  if (i < names.length) { el.dataset.step = i + 1; el.src = names[i]; }
-  else { el.onerror = null; el.src = placeholderFor(catKey, id); }
-}
+// Şəkli olmayan məkan: süni (Sİ və ya cizgi) şəkil göstərmirik, sadə "şəkil tezliklə" kartı göstəririk
+function imgFallback(el, catKey, id) { el.onerror = null; el.src = placeholderFor(catKey, id); el.classList.add('no-photo'); }
 function placeholderFor(catKey, id) {
-  const win = (x, y, w, h, c) => { let o = ''; for (let yy = y + 10; yy < y + h - 12; yy += 20) for (let xx = x + 10; xx < x + w - 12; xx += 18) o += `<rect x="${xx}" y="${yy}" width="10" height="12" rx="1" fill="${c}"/>`; return o; };
-  const sky = (a, b) => `<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="240" fill="url(#s)"/>`;
-  const scenes = {
-    restaurant: `<rect width="400" height="240" fill="#f3ecd9"/><rect y="168" width="400" height="72" fill="#7a5a3b"/><path d="M270 168V82a45 45 0 0 1 90 0v86z" fill="#9fd3a8"/><path d="M315 37v131M270 112h90" stroke="#fff" stroke-width="4"/><path d="M90 0v50M200 0v40" stroke="#1f2a1a" stroke-width="3"/><path d="M72 68a18 18 0 0 1 36 0zM182 58a18 18 0 0 1 36 0z" fill="#f2a516"/><rect x="58" y="150" width="172" height="10" rx="4" fill="#fff"/><path d="M78 160v52M210 160v52" stroke="#5b3a29" stroke-width="8"/><circle cx="108" cy="144" r="8" fill="#6a9c3f"/><circle cx="182" cy="144" r="8" fill="#e2574c"/>`,
-    cafe: `<rect width="400" height="240" fill="#eef2e2"/><path d="M30 20h340l-20 42H50z" fill="#6a9c3f"/><path d="M90 20l-6 42M150 20l-3 42M210 20v42M270 20l3 42M330 20l6 42" stroke="#fff" stroke-width="12"/><rect y="168" width="400" height="72" fill="#7c5a3d"/><path d="M170 118h60v30a30 30 0 0 1-60 0z" fill="#fff"/><ellipse cx="200" cy="118" rx="30" ry="6" fill="#78350f"/><path d="M230 128h8a10 10 0 0 1 0 20h-10" stroke="#fff" stroke-width="6" fill="none"/>`,
-    hotel: sky('#1f3a17', '#6a9c3f') + `<circle cx="338" cy="46" r="16" fill="#fef3c7"/><rect x="110" y="60" width="180" height="144" rx="4" fill="#2f3d28"/>` + win(110, 60, 180, 144, '#f2c94c') + `<rect x="185" y="162" width="30" height="42" fill="#f2c94c"/><rect y="204" width="400" height="36" fill="#1f2a1a"/><circle cx="62" cy="186" r="26" fill="#3f6b25"/><circle cx="340" cy="190" r="22" fill="#3f6b25"/>`,
-    beauty: `<rect width="400" height="240" fill="#f6ecef"/><rect y="206" width="400" height="34" fill="#e8c6d0"/><ellipse cx="200" cy="106" rx="52" ry="72" fill="#e7f3ea" stroke="#c9a227" stroke-width="8"/><rect x="40" y="150" width="90" height="6" fill="#8a6a4a"/><rect x="50" y="124" width="14" height="26" rx="4" fill="#be185d"/><rect x="72" y="116" width="14" height="34" rx="4" fill="#6a9c3f"/>`,
-    park: sky('#cfe8f5', '#eef7df') + `<circle cx="322" cy="58" r="24" fill="#fde68a"/><path d="M0 150c60-40 120-40 180-10s150 20 220-20v120H0z" fill="#a7d78a"/><path d="M0 188c80-30 170-30 250-6s110 4 150-8v66H0z" fill="#6a9c3f"/><rect x="70" y="118" width="8" height="50" fill="#7c4a2d"/><circle cx="74" cy="102" r="30" fill="#3f7a28"/><rect x="296" y="126" width="8" height="42" fill="#7c4a2d"/><circle cx="300" cy="108" r="26" fill="#4c8a30"/>`,
-    mountain: sky('#bfe0f0', '#f2f7e6') + `<circle cx="310" cy="66" r="20" fill="#f2c94c"/><path d="M0 172l70-80 50 50 60-70 70 80 50-40 100 70v58H0z" fill="#9aa894"/><path d="M-10 204l110-122 70 70 50-50 110 100v38H-10z" fill="#55684a"/><path d="M100 82l-24 28 14-6 10 10 10-8 12 8z" fill="#fff"/><path d="M0 206c80-20 160-20 240-6s120 6 160-8v54H0z" fill="#6a9c3f"/>`,
-    mound: sky('#f6e3c3', '#f7f6dc') + `<path d="M0 180c80-40 200-40 400 0v60H0z" fill="#a7c96a"/><path d="M120 204c20-72 120-92 170 0z" fill="#4d7c0f"/><rect y="204" width="400" height="36" fill="#3f6212"/>`,
-    historic: sky('#f3d9a8', '#f7f2dc') + `<rect x="70" y="104" width="260" height="100" fill="#d6b98c"/>` + [70, 110, 150, 190, 230, 270, 310].map(x => `<rect x="${x}" y="92" width="20" height="12" fill="#d6b98c"/>`).join('') + `<rect x="36" y="72" width="40" height="132" fill="#c9a374"/><path d="M100 204v-40a22 22 0 0 1 44 0v40zM178 204v-40a22 22 0 0 1 44 0v40zM256 204v-40a22 22 0 0 1 44 0v40z" fill="#6b4a2d"/><rect y="204" width="400" height="36" fill="#6a9c3f"/>`,
-    modern: sky('#bcdcf0', '#e6f2e0') + `<rect x="90" y="74" width="80" height="132" fill="#2f4a2a"/><rect x="170" y="104" width="70" height="102" fill="#6a9c3f"/><rect x="240" y="54" width="70" height="152" fill="#1f2a1a"/>` + win(90, 74, 80, 132, '#dfeccf') + win(240, 54, 70, 152, '#f2c94c') + `<rect y="206" width="400" height="34" fill="#64705c"/>`
-  };
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240">' + scenes[placeholderKind(catKey, id)] + '</svg>');
+  const txt = { AZ: 'Şəkil tezliklə əlavə olunacaq', ENG: 'Photo coming soon', RU: 'Фото скоро появится' }[currentLang] || 'Photo coming soon';
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef3e8"/><stop offset="1" stop-color="#dfe8d4"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>' +
+    '<g fill="none" stroke="#9aae86" stroke-width="5" stroke-linejoin="round"><rect x="164" y="84" width="72" height="52" rx="8"/><path d="M184 84l6-10h20l6 10"/><circle cx="200" cy="110" r="14"/></g>' +
+    '<text x="200" y="170" text-anchor="middle" font-family="Poppins,Segoe UI,sans-serif" font-size="15" fill="#6d7f5c">' + txt + '</text></svg>');
 }
 
 // =====================================================================
@@ -118,11 +92,13 @@ function catTypeLabel(catKey) {
 }
 function routeTypeLabel(catKey) {
   if (catKey === 'tours') return T().nav_tours;
+  if (catKey === 'experiences') return T().nav_exp;
+  if (catKey === 'companions') return T().nav_comp;
   return catTypeLabel(catKey) + ' · ' + cityName(catKey.split('_')[1]);
 }
 function cardHTML(catKey, it) {
   const d = T(), title = L(it.name), k = routeKey(catKey, it.id);
-  const r = API.ratingOf(catKey, it.id);
+  const r = AZT.ratingOf(catKey, it.id);
   const fav = favs.includes(k);
   const svc = (it.services || []).filter(s => s.price).sort((a, b) => a.price - b.price)[0];
   return `<div class="item-card" onclick="location.hash='#/place/${catKey}/${it.id}'">
@@ -130,13 +106,14 @@ function cardHTML(catKey, it) {
       <button class="fav-fab ${fav ? 'on' : ''}" data-fav="${k}" title="${esc(fav ? d.fav_remove : d.fav_add)}" onclick="event.stopPropagation(); toggleFav('${k}')"><i class="fa-${fav ? 'solid' : 'regular'} fa-heart"></i></button>
       <button class="add-fab" data-key="${k}" onclick="event.stopPropagation(); toggleRoute('${catKey}','${it.id}')">+</button>
       <img src="${esc(itemImg(it))}" alt="${esc(title)}" loading="lazy" onerror="imgFallback(this,'${catKey}','${it.id}')">
+      ${STORIES[it.id] ? `<button class="au-badge" title="${esc(d.au_listen)}" onclick="event.stopPropagation(); openAudio('${catKey}','${it.id}')"><i class="fa-solid fa-headphones"></i></button>` : ''}
       <div class="info"><div class="ic-loc"><i class="fa-solid fa-location-dot"></i> ${esc(routeTypeLabel(catKey))}</div>
         <h4>${esc(title)}</h4><p>${esc(L(it.short))}</p>
         <div class="ic-foot">${r ? `<span class="card-rating"><b>★</b> ${r.avg.toFixed(1)} <small>(${r.count})</small></span>` : '<span></span>'}
           ${svc ? `<span class="ic-price">${esc(svc.price)} AZN<small>${esc(d.from_price)}</small></span>` : ''}</div></div></div>`;
 }
 function tourCardHTML(t) {
-  const d = T(), it = tourAsItem(t), k = routeKey('tours', t.id), fav = favs.includes(k);
+  const d = T(), it = tourAsItem(t), k = routeKey('tours', t.id), fav = favs.includes(k), deal = dealOf(t);
   const owner = t.owner === 'azturizm' ? d.our_tour : ((allBiz.find(b => b.id === t.owner) || {}).name || '');
   return `<div class="item-card" onclick="location.hash='#/tour/${t.id}'">
       <span class="ic-tag ${t.demo ? 'demo' : ''}">${t.demo ? esc(d.demo_tag) + ' · ' : ''}${esc(fmt(d.days_n, { n: t.days }))}</span>
@@ -145,19 +122,17 @@ function tourCardHTML(t) {
       <div class="info"><div class="ic-loc"><i class="fa-solid fa-location-dot"></i> ${esc(cityName(t.city))}</div>
         <h4>${esc(L(t.title))}</h4><p>${esc(L(t.desc))}</p>
         <div class="tour-meta"><span><i class="fa-regular fa-calendar"></i> ${esc(L(t.schedule))}</span><span><i class="fa-solid fa-briefcase"></i> ${esc(owner)}</span></div>
-        <div class="ic-foot"><span class="ic-price">${esc(t.price)} AZN <small>${esc(d.per_person)}</small></span><span class="btn btn-primary btn-sm">${esc(d.bk_book)}</span></div></div></div>`;
+        ${deal ? `<div class="deal-row">${dealBadge(deal)} <span>${esc(fmt(deal.daysLeft === 0 ? d.deal_today : d.deal_left, { n: deal.daysLeft, t: deal.date }))}</span>${deal.seats ? `<span>· ${esc(fmt(d.deal_seats, { n: deal.seats }))}</span>` : ''}</div>` : ''}
+        <div class="ic-foot"><span class="ic-price">${deal ? `<s class="old-price">${esc(t.price)}</s> ${esc(deal.price)}` : esc(t.price)} AZN <small>${esc(d.per_person)}</small></span><span class="btn btn-primary btn-sm">${esc(d.bk_book)}</span></div></div></div>`;
 }
 
 // =====================================================================
 // SEVİMLİLƏR VƏ MARŞRUT
 // =====================================================================
 async function toggleFav(k) {
-  // Server rejimində sevimlilər hesaba bağlıdır
-  if (API.live && !isLoggedIn) return requireLogin(() => { if (!favs.includes(k)) toggleFav(k); });
   try { favs = await API.toggleFavorite(k); } catch (e) { return; }
   updateFavUI();
   if (currentPageId === 'p_account') renderAccount();
-  if (currentPageId === 'p_map') renderMapList();
 }
 function updateFavUI() {
   const d = T();
@@ -218,7 +193,9 @@ function router() {
   const q = new URLSearchParams(qs || '');
   const keepScroll = router.lastPath === path;
   router.lastPath = path;
-  if (parts[0] !== 'place') currentDetail = null;
+  if (parts[0] !== 'place' && parts[0] !== 'experience') currentDetail = null;
+  closeMore();
+  if (parts[0] !== 'blog' && typeof resetSeo === 'function') resetSeo();
   switch (parts[0]) {
     case 'explore': exFromQuery(q); showPage('p_explore', 'explore'); renderExplore(true); break;
     case 'place': showPage('p_detail', 'explore'); renderDetail(parts[1], parts[2]); break;
@@ -227,8 +204,18 @@ function router() {
     case 'custom': showPage('p_custom', 'custom'); renderCustom(q); break;
     case 'map': showPage('p_map', 'map'); renderMap(q); break;
     case 'today': showPage('p_today', 'today'); renderToday(parts[1]); break;
-    case 'buddy': showPage('p_buddy', 'buddy'); renderBuddy(parts[1]); break;
-    case 'safety': showPage('p_safety', 'safety'); renderSafety(); break;
+    case 'companions': showPage('p_companions', 'more'); renderCompanions(); break;
+    case 'transport': showPage('p_transport', 'more'); renderTransport(q); break;
+    case 'blog': if (parts[1]) { showPage('p_blogpost', 'more'); renderBlogPost(decodeURIComponent(parts[1])); } else { showPage('p_blog', 'more'); renderBlog(); } break;
+    case 'regions': showPage('p_regions', 'regions'); renderRegionsPage(); break;
+    case 'region': showPage('p_region', 'regions'); renderRegion(parts[1]); break;
+    case 'district': showPage('p_district', 'regions'); renderDistrict(parts[1]); break;
+    case 'together': showPage('p_together', 'more'); renderTogether(); break;
+    case 'plans': showPage('p_plans', 'more'); renderPlans(); break;
+    case 'rewards': showPage('p_rewards', 'more'); renderRewards(); break;
+    case 'checkin': showPage('p_rewards', 'more'); renderRewards(); if (parts[1] && parts[2]) openQrCheckin(parts[1], parts[2]); break;
+    case 'experiences': showPage('p_experiences', 'exp'); renderExperiences(); break;
+    case 'experience': showPage('p_exp', 'exp'); renderExpDetail(parts[1]); break;
     case 'account': showPage('p_account', 'account'); accTab = parts[1] || 'overview'; renderAccount(); break;
     case 'book': if (!bk) { location.replace('#/'); return; } showPage('p_book', ''); renderBooking(); break;
     default: showPage('p_home', 'home'); renderHome();
@@ -260,40 +247,6 @@ document.addEventListener('click', e => {
 // =====================================================================
 // ANA SƏHİFƏ
 // =====================================================================
-let scTab = 'tours';
-function renderSearchCard() {
-  const d = T();
-  document.getElementById('scTabs').innerHTML = [['tours', d.sc_tours], ['places', d.sc_places], ['custom', d.sc_custom]]
-    .map(([k, t]) => `<button class="sc-tab ${scTab === k ? 'on' : ''}" onclick="scTab='${k}'; renderSearchCard()">${esc(t)}</button>`).join('');
-  const citySel = id => `<select id="${id}"><option value="">${esc(d.sc_any)}</option><option value="xankendi">${esc(d.city_xankendi)}</option><option value="susa">${esc(d.city_susa)}</option></select>`;
-  const today = new Date().toISOString().slice(0, 10);
-  const f = (lbl, html) => `<div class="sc-field"><label>${esc(lbl)}</label>${html}</div>`;
-  let html = '';
-  if (scTab === 'tours') {
-    html = f(d.sc_city, citySel('scCity')) + f(d.sc_from, `<input type="date" id="scFrom" min="${today}">`) + f(d.sc_people, `<input type="number" id="scPeople" min="1" value="2">`) +
-      `<button class="btn btn-primary" onclick="location.hash='#/tours?city='+document.getElementById('scCity').value"><i class="fa-solid fa-magnifying-glass"></i> ${esc(d.sc_search)}</button>`;
-  } else if (scTab === 'places') {
-    html = `<div class="sc-field" style="flex:2 1 260px"><label>${esc(d.sc_what)}</label><input type="text" id="heroSearch" autocomplete="off" placeholder="${esc(d.search_ph)}" oninput="runSearch(this.value,'heroResults')" onkeydown="if(event.key==='Enter')scGoPlaces()"><div class="search-results" id="heroResults"></div></div>` +
-      f(d.sc_city, citySel('scCity')) +
-      f(d.cat_selected, `<select id="scCat"><option value="">${esc(d.all_places)}</option>${CAT_TYPES.map(c => `<option value="${c.k}">${esc(d[c.t])}</option>`).join('')}</select>`) +
-      `<button class="btn btn-primary" onclick="scGoPlaces()"><i class="fa-solid fa-magnifying-glass"></i> ${esc(d.sc_search)}</button>`;
-  } else {
-    html = f(d.rq_city, `<select id="scCity"><option value="both">${esc(d.opt_both)}</option><option value="xankendi">${esc(d.city_xankendi)}</option><option value="susa">${esc(d.city_susa)}</option></select>`) +
-      f(d.sc_from, `<input type="date" id="scFrom" min="${today}">`) + f(d.sc_to, `<input type="date" id="scTo" min="${today}">`) + f(d.sc_people, `<input type="number" id="scPeople" min="1" value="2">`) +
-      `<button class="btn btn-primary" onclick="scGoCustom()"><i class="fa-solid fa-paper-plane"></i> ${esc(d.sc_custom_btn)}</button><div class="sc-note">${esc(d.sc_custom_note)}</div>`;
-  }
-  document.getElementById('scBody').innerHTML = html;
-}
-function scGoPlaces() {
-  const p = new URLSearchParams();
-  const v = id => (document.getElementById(id) || {}).value || '';
-  if (v('scCity')) p.set('city', v('scCity')); if (v('scCat')) p.set('cat', v('scCat')); if (v('heroSearch').trim()) p.set('q', v('heroSearch').trim());
-  location.hash = '#/explore?' + p.toString();
-}
-function scGoCustom() {
-  const v = id => (document.getElementById(id) || {}).value || '';
-  location.hash = '#/custom?' + new URLSearchParams({ city: v('scCity'), from: v('scFrom'), to: v('scTo'), people: v('scPeople') }).toString();
-}
 
 function runSearch(query, boxId) {
   const box = document.getElementById(boxId); if (!box) return;
@@ -304,7 +257,8 @@ function runSearch(query, boxId) {
     if (((it.name[currentLang] || '') + ' ' + (it.name.AZ || '')).toLocaleLowerCase('az').includes(q)) found.push({ catKey, it });
   }));
   allTours.forEach(t => { if (L(t.title).toLocaleLowerCase('az').includes(q)) found.push({ catKey: 'tours', it: tourAsItem(t) }); });
-  box.innerHTML = found.length ? found.slice(0, 8).map(({ catKey, it }) => `<div class="sr-item" onclick="location.hash='${catKey === 'tours' ? '#/tour/' + it.id : '#/place/' + catKey + '/' + it.id}'">
+  allExps.forEach(t => { if (L(t.title).toLocaleLowerCase('az').includes(q)) found.push({ catKey: 'experiences', it: expAsItem(t) }); });
+  box.innerHTML = found.length ? found.slice(0, 8).map(({ catKey, it }) => `<div class="sr-item" onclick="location.hash='${catKey === 'tours' ? '#/tour/' + it.id : catKey === 'experiences' ? '#/experience/' + it.id : '#/place/' + catKey + '/' + it.id}'">
       <img src="${esc(itemImg(it))}" alt="" onerror="imgFallback(this,'${catKey}','${it.id}')"><div><div>${esc(L(it.name))}</div><small>${esc(routeTypeLabel(catKey))}</small></div></div>`).join('')
     : `<div class="sr-empty">${esc(T().search_empty)}</div>`;
   box.style.display = 'block';
@@ -326,6 +280,12 @@ function renderHome() {
   const feat = (boxId, list) => { document.getElementById(boxId).innerHTML = list.map(([c, id]) => { const it = getEntity(c, id); return it ? cardHTML(c, it) : ''; }).join(''); };
   feat('featuredXankendi', [['parks_xankendi', 'xankendi-zefer-parki'], ['landmarks_xankendi', 'xankendi-medeniyyet-merkezi'], ['landmarks_xankendi', 'xankendi-konqres-merkezi'], ['landmarks_xankendi', 'qarabag-universiteti']]);
   feat('featuredSusa', [['landmarks_susa', 'susa-susa-qalasi'], ['parks_susa', 'susa-cidir-duzu'], ['landmarks_susa', 'susa-yuxari-govher-aga-mescidi'], ['landmarks_susa', 'susa-bulbulun-evi']]);
+  document.getElementById('homeExps').innerHTML = allExps.slice(0, 4).map(expCardHTML).join('');
+  renderTodayTeaser();
+  renderStories();
+  renderRegionMap('homeRegionMap');
+  renderTestimonials();
+  renderBlogTeaser();
   renderItineraries();
   renderPrep();
   updateRouteUI(); updateFavUI();
@@ -360,7 +320,7 @@ function addStops(stops) {
   saveRoute(); openRoute();
 }
 const PREP = [
-  { icon: 'fa-id-card', n: 1, act: "openSupport('trip')" }, { icon: 'fa-cloud-sun', n: 2, act: '' }, { icon: 'fa-phone-volume', n: 3, act: "location.hash='#/safety'" },
+  { icon: 'fa-id-card', n: 1, act: "openSupport('trip')" }, { icon: 'fa-cloud-sun', n: 2, act: '' }, { icon: 'fa-phone-volume', n: 3, act: '' },
   { icon: 'fa-route', n: 4, act: 'openRoute()' }, { icon: 'fa-address-book', n: 5, act: "location.hash='#/explore'" }, { icon: 'fa-headset', n: 6, act: 'openSupport()' }
 ];
 function renderPrep() {
@@ -391,7 +351,7 @@ function renderExplore(reset) {
   document.getElementById('exCats').innerHTML = `<button class="chip ${exState.cat === 'all' ? 'on' : ''}" onclick="exSet('cat','all')">${esc(d.all_places)} <small>${total}</small></button>` +
     CAT_TYPES.map(c => `<button class="chip ${exState.cat === c.k ? 'on' : ''}" onclick="exSet('cat','${c.k}')"><i class="fa-solid ${c.icon}"></i> ${esc(d[c.t])} <small>${countCat(c.k)}</small></button>`).join('');
   const list = [];
-  CAT_TYPES.forEach(c => { if (exState.cat !== 'all' && exState.cat !== c.k) return; cities.forEach(city => (categoryData[c.k + '_' + city] || []).forEach(it => { if (matchQ(it)) list.push([c.k + '_' + city, it]); })); });
+  CAT_TYPES.forEach(c => { if (exState.cat !== 'all' && exState.cat !== c.k && !(exState.cat === 'stays' && ['hotels', 'guesthouses'].includes(c.k))) return; cities.forEach(city => (categoryData[c.k + '_' + city] || []).forEach(it => { if (matchQ(it)) list.push([c.k + '_' + city, it]); })); });
   document.getElementById('exInfo').innerText = fmt(d.results, { n: list.length });
   document.getElementById('exGrid').innerHTML = list.length ? list.slice(0, exState.limit).map(([c, it]) => cardHTML(c, it)).join('') : `<div class="empty-box" style="grid-column:1/-1">${esc(d.search_empty)}</div>`;
   document.getElementById('exMore').innerHTML = list.length > exState.limit ? `<button class="btn btn-ghost" onclick="exState.limit+=24; renderExplore()">${esc(d.show_more)}</button>` : '';
@@ -401,19 +361,11 @@ function renderExplore(reset) {
 // =====================================================================
 // DETAL SƏHİFƏSİ
 // =====================================================================
-function mapEmbedUrl(query, lat, lng) {
-  const q = (lat && lng) ? lat + ',' + lng : query;
-  return GOOGLE_MAPS_KEY ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(GOOGLE_MAPS_KEY)}&q=${encodeURIComponent(q)}&language=${{ AZ: 'az', ENG: 'en', RU: 'ru' }[currentLang]}`
-    : `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&hl=${{ AZ: 'az', ENG: 'en', RU: 'ru' }[currentLang]}&output=embed`;
-}
-function mapLink(query, lat, lng) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((lat && lng) ? lat + ',' + lng : query); }
-function placeQuery(catKey, it) { return (it.address ? it.address + ', ' : '') + (it.name.AZ || '') + ', ' + (catKey.endsWith('_susa') ? 'Şuşa' : 'Xankəndi') + ', Azərbaycan'; }
-
 function renderDetail(catKey, id) {
   const d = T(), it = getEntity(catKey, id), box = document.getElementById('detailBody');
   if (!it) { box.innerHTML = `<div class="empty-box">${esc(d.search_empty)}</div>`; return; }
   currentDetail = { catKey, id };
-  const k = routeKey(catKey, id), fav = favs.includes(k), r = API.ratingOf(catKey, id);
+  const k = routeKey(catKey, id), fav = favs.includes(k), r = AZT.ratingOf(catKey, id);
   const gal = (it.gallery || []).filter(Boolean);
   const wa = (it.phones || []).map(waLink).find(Boolean);
   let contact = (it.phones || []).map(p => `<a href="tel:${esc(p.replace(/\s/g, ''))}"><i class="fa-solid fa-phone"></i> ${esc(p)}</a>`).join('');
@@ -427,19 +379,22 @@ function renderDetail(catKey, id) {
   box.innerHTML = `<div style="margin-bottom:18px;"><button class="back-btn" onclick="history.length>1?history.back():location.hash='#/explore'">${esc(d.btn_back)}</button></div>
     <div class="detail-grid">
       <div>
-        <img id="detailImg" class="detail-hero-img" src="${esc(itemImg(it))}" alt="${esc(L(it.name))}" onerror="imgFallback(this,'${catKey}','${id}')">
-        ${gal.length > 1 ? `<div class="thumbs">${gal.map((g, i) => `<img src="${esc(g)}" class="${i === 0 ? 'on' : ''}" alt="" onerror="this.remove()" onclick="document.getElementById('detailImg').src=this.src; this.parentNode.querySelectorAll('img').forEach(x=>x.classList.remove('on')); this.classList.add('on')">`).join('')}</div>` : ''}
+        <div class="hero-wrap" style="--bg:url('${esc(itemImg(it))}')"><img id="detailImg" class="detail-hero-img" src="${esc(itemImg(it))}" alt="${esc(L(it.name))}" onerror="imgFallback(this,'${catKey}','${id}')" ${STORIES[id] ? `onclick="openAudio('${catKey}','${id}')" style="cursor:pointer"` : ''}>
+          ${STORIES[id] ? `<button class="au-hero" onclick="openAudio('${catKey}','${id}')"><i class="fa-solid fa-headphones"></i> ${esc(d.au_listen)} <small>2–3 ${esc(d.au_min)}</small></button>` : ''}</div>
+        ${gal.length > 1 ? `<div class="thumbs">${gal.map((g, i) => `<img src="${esc(g)}" class="${i === 0 ? 'on' : ''}" alt="" onerror="this.remove()" onclick="document.getElementById('detailImg').src=this.src; document.querySelector('.hero-wrap').style.setProperty('--bg','url('+this.src+')'); this.parentNode.querySelectorAll('img').forEach(x=>x.classList.remove('on')); this.classList.add('on')">`).join('')}</div>` : ''}
         <div class="d-block"><h3>${esc(d.d_about)}</h3><p class="d-desc">${esc(L(it.desc))}</p></div>
         ${svc}
-        <div class="d-block"><h3>${esc(d.d_map)}</h3><iframe class="map-frame" loading="lazy" src="${mapEmbedUrl(q, it.lat, it.lng)}" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+        <div class="d-block"><h3>${esc(d.d_map)}</h3>${detailMapHTML(catKey, it)}</div>
         <div id="detailReviews" class="reviews"></div>
       </div>
       <aside class="detail-side">
         <h1>${esc(L(it.name))}</h1>
         <div class="d-loc"><span><i class="fa-solid fa-location-dot"></i> ${esc(cityName(catKey.split('_')[1]))}</span><span>${esc(catTypeLabel(catKey))}</span>${r ? `<span>★ ${r.avg.toFixed(1)} (${r.count})</span>` : ''}${it.demo ? `<span style="background:var(--gold);color:#1f2a1a">${esc(d.demo_tag)}</span>` : ''}</div>
         <p class="muted">${esc(L(it.short))}</p>
+        ${(() => { const st = openState(it.hours); return st ? `<p class="hours-line ${st.open ? 'open' : ''}"><i class="fa-regular fa-clock"></i> ${esc(st.open ? fmt(d.open_until, { t: st.until }) : fmt(d.closed_now, { t: st.from }))} · ${esc(it.hours)}</p>` : ''; })()}
         <div class="d-actions">
           ${bookType(catKey) ? `<button class="btn btn-primary" onclick="startBooking(['${k}'])"><i class="fa-solid fa-calendar-check"></i> ${esc(d.bk_book)}</button>` : ''}
+          ${canCheckIn(catKey) ? `<button class="btn btn-ghost ck-btn" onclick="openCheckin('${catKey}','${id}')"><i class="fa-solid fa-location-crosshairs"></i> ${esc(d.ck_btn)} <small>+${REWARDS.checkinCoins}</small></button>` : ''}
           <button class="btn btn-ghost" id="detailRouteBtn" onclick="toggleRoute('${catKey}','${id}')"></button>
           <button class="btn btn-ghost fav-btn ${fav ? 'on' : ''}" data-fav="${k}" data-label="1" onclick="toggleFav('${k}')"></button>
         </div>
@@ -449,40 +404,43 @@ function renderDetail(catKey, id) {
   revStars = 0;
   renderReviews();
   updateRouteUI(); updateFavUI();
+  initDetailMap(it);
 }
 
 // ---- Rəylər ----
 async function renderReviews() {
   const box = document.getElementById('detailReviews');
   if (!box || !currentDetail) return;
-  const d = T(), shown = currentDetail, { catKey, id } = shown;
-  let list = [];
-  try { list = await API.reviews(catKey, id); } catch (e) {}
-  if (currentDetail !== shown) return; // cavab gələnə qədər başqa məkana keçilib
-  const r = list.length ? { avg: list.reduce((s, x) => s + Number(x.rating || 0), 0) / list.length, count: list.length } : null;
+  const expOnly = currentDetail.catKey === 'experiences';
+  const canWrite = isLoggedIn && (!expOnly || await canReviewExperience(currentDetail.id));
+  const d = T(), { catKey, id } = currentDetail;
+  const list = AZT.reviewsFor(catKey, id).slice().sort((a, b) => b.date - a.date);
+  const r = AZT.ratingOf(catKey, id);
   const stars = n => '★★★★★'.slice(0, Math.round(n)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n));
   const loc = { AZ: 'az-AZ', ENG: 'en-GB', RU: 'ru-RU' }[currentLang];
   let html = `<div class="reviews-head"><h3>${esc(d.rev_title)}</h3>` + (r ? `<div class="rev-avg"><span class="stars">${stars(r.avg)}</span> ${r.avg.toFixed(1)} <small>(${r.count})</small></div>` : '') + `</div>`;
   html += list.length ? list.map(x => `<div class="rev-item"><b>${esc(x.name)}</b> <span class="stars">${stars(x.rating)}</span><small>${new Date(x.date).toLocaleDateString(loc)}</small>` +
-    ((currentUser && x.mine) ? ` <a style="font-size:12px;color:var(--coral);cursor:pointer;margin-left:8px;" onclick="deleteReview('${x.id}')">${esc(d.rev_del)}</a>` : '') + `<p>${esc(x.text)}</p></div>`).join('')
+    ((currentUser && currentUser.email === x.email) ? ` <a style="font-size:12px;color:var(--coral);cursor:pointer;margin-left:8px;" onclick="deleteReview('${x.id}')">${esc(d.rev_del)}</a>` : '') + `<p>${esc(x.text)}</p></div>`).join('')
     : `<div class="rev-empty">${esc(d.rev_none)}</div>`;
-  html += isLoggedIn ? `<div class="rev-form"><div class="star-pick">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= revStars ? 'on' : ''}" onclick="revStars=${n}; renderReviewStars()">★</button>`).join('')}</div>
+  html += canWrite ? `<div class="rev-form"><div class="star-pick">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= revStars ? 'on' : ''}" onclick="revStars=${n}; renderReviewStars()">★</button>`).join('')}</div>
       <textarea id="revText" placeholder="${esc(d.rev_ph)}"></textarea><p id="revErr" class="err-text" style="margin-bottom:6px;"></p>
       <button class="btn btn-primary" onclick="submitReview()">${esc(d.rev_send)}</button></div>`
-    : `<div class="rev-form"><p class="muted" style="margin-bottom:10px;">${esc(d.rev_login)}</p><button class="btn btn-primary" onclick="openAuthModal('login')">${esc(d.btn_login)}</button></div>`;
+    : (isLoggedIn && expOnly ? `<div class="rev-form"><p class="muted">${esc(d.ex_rev_only)}</p></div>`
+    : `<div class="rev-form"><p class="muted" style="margin-bottom:10px;">${esc(expOnly ? d.ex_rev_only : d.rev_login)}</p><button class="btn btn-primary" onclick="openAuthModal('login')">${esc(d.btn_login)}</button></div>`);
   box.innerHTML = html;
 }
 function renderReviewStars() { document.querySelectorAll('.star-pick button').forEach((b, i) => b.classList.toggle('on', i < revStars)); }
-async function submitReview() {
+function submitReview() {
   const text = (document.getElementById('revText').value || '').trim();
   if (!revStars || text.length < 3) { document.getElementById('revErr').innerText = T().rev_need; return; }
-  try { await API.addReview(currentDetail.catKey, currentDetail.id, { rating: revStars, text: text.slice(0, 1000) }); }
-  catch (e) { document.getElementById('revErr').innerText = e.message || T().bk_err_send; return; }
-  revStars = 0; renderReviews();
+  const all = AZT.reviews(), k = currentDetail.catKey + '|' + currentDetail.id;
+  (all[k] = all[k] || []).push({ id: 'r' + Date.now().toString(36), name: currentUser.name, email: currentUser.email, rating: revStars, text: text.slice(0, 1000), date: Date.now() });
+  AZT.set(AZT.K.reviews, all); revStars = 0; renderReviews();
 }
-async function deleteReview(rid) {
-  try { await API.deleteReview(currentDetail.catKey, currentDetail.id, rid); } catch (e) { alert(T().bk_err_send); }
-  renderReviews();
+function deleteReview(rid) {
+  const all = AZT.reviews(), k = currentDetail.catKey + '|' + currentDetail.id;
+  all[k] = (all[k] || []).filter(x => !(x.id === rid && currentUser && x.email === currentUser.email));
+  AZT.set(AZT.K.reviews, all); renderReviews();
 }
 
 // =====================================================================
@@ -525,14 +483,7 @@ function closeAuthModal() {
   document.body.style.overflow = '';
 }
 function toggleAuthMode() { setAuthMode(authMode === 'register' ? 'login' : 'register'); }
-async function googleSignIn() {
-  // Test rejimində (server yoxdur) Google girişi işləmir
-  if (!API.live) return showEmailForm(authMode, T().auth_soon);
-  try {
-    if (!GoogleAuth.available()) throw new Error('config');
-    await GoogleAuth.start();
-  } catch (e) { showEmailForm(authMode, GoogleAuth.message(e)); }
-}
+function socialAuth(p) { showEmailForm(authMode, fmt(T().auth_soon, { p: { google: 'Google', apple: 'Apple', facebook: 'Facebook' }[p] || p })); }
 async function submitAuth() {
   const d = T(), err = msg => { document.getElementById('authError').innerText = msg; };
   const name = document.getElementById('authName').value.trim();
@@ -549,15 +500,11 @@ async function submitAuth() {
     return err({ EMAIL_EXISTS: d.auth_err_exists, NOT_FOUND: d.auth_err_noacc, WRONG_PASSWORD: d.auth_err_wrong, BLOCKED: d.auth_err_blocked }[e.code] || e.message);
   }
   btn.disabled = false; isLoggedIn = true;
-  try { favs = await API.favorites(); } catch (e) {}
-  updateFavUI();
   closeAuthModal(); renderHeaderUser();
   if (afterLogin) { const f = afterLogin; afterLogin = null; f(); } else router();
 }
 function logoutUser() {
   API.logout(); isLoggedIn = false; currentUser = null; bk = null;
-  supSession = null;
-  if (API.live) { favs = []; updateFavUI(); }
   renderHeaderUser(); location.hash = '#/';
 }
 function openDeleteAccountModal() { document.getElementById('deleteAccountModal').classList.add('active'); }
@@ -572,7 +519,7 @@ function requireLogin(fn) { if (isLoggedIn) return fn(); afterLogin = fn; openAu
 // =====================================================================
 // DƏSTƏK: Sİ / daxili köməkçi → həll olmasa operatora yönləndirmə
 // =====================================================================
-let supSession = null, supBusy = false, supFails = 0, supHistory = [];
+let supSession = null, supBusy = false, supFails = 0;
 const QUICK = ['emerg', 'trip', 'sights', 'hotels', 'food', 'route', 'operator'];
 const INTENT = {
   emerg: ['təcili', 'tecili', 'sos', '112', '103', '102', '101', 'polis', 'yanğın', 'yangin', 'təcili yardım', 'xəstə', 'mina', 'emergency', 'police', 'ambulance', 'fire', 'mine', 'экстрен', 'полиц', 'скор', 'пожар', 'мин'],
@@ -596,10 +543,11 @@ function supAdd(role, html, src) {
 }
 function supLog(role, text, src) {
   if (!supSession) return;
-  const msg = { role, text: String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), t: Date.now(), src: src || '' };
-  if (!msg.text) return;
-  supHistory.push(msg);
-  API.logChat(supSession, msg);
+  const log = AZT.get(AZT.K.support, []);
+  let s = log.find(x => x.id === supSession);
+  if (!s) { s = { id: supSession, user: currentUser ? currentUser.email : null, started: Date.now(), messages: [] }; log.push(s); }
+  s.messages.push({ role, text: String(text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), t: Date.now(), src: src || '' });
+  AZT.set(AZT.K.support, log.slice(-200));
 }
 function renderQuick() {
   const d = T();
@@ -609,7 +557,7 @@ function openSupport(topic) {
   const d = T();
   document.getElementById('supportInput').placeholder = d.sup_ph;
   if (!supSession) {
-    supSession = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); supFails = 0; supHistory = [];
+    supSession = 's' + Date.now().toString(36); supFails = 0;
     document.getElementById('supportMsgs').innerHTML = '';
     supAdd('bot', fmt(d.sup_hello, { n: currentUser && currentUser.name ? ', ' + esc(currentUser.name.split(' ')[0]) : '' }));
     supAdd('bot', `<b>${esc(d.sup_emerg_t)}</b>` + d.a_emerg.replace(/^[^<]*/, ''));
@@ -643,7 +591,7 @@ function localAnswer(input) {
     topic = Object.keys(INTENT).find(k => INTENT[k].some(w => q.includes(w)));
   }
   switch (topic) {
-    case 'emerg': return { html: d.a_emerg + `<a onclick="closeSupport(); location.hash='#/safety'">${esc(d.nav_safety)} →</a>` };
+    case 'emerg': return { html: d.a_emerg };
     case 'trip': return { html: d.a_trip };
     case 'tours': return { html: d.home_tours_d + placeLinks(allTours.slice(0, 5).map(t => ({ catKey: 'tours', it: tourAsItem(t) }))) };
     case 'hotels': return { html: fmt(d.a_hotels, { x: n('hotels', 'xankendi') + n('guesthouses', 'xankendi'), s: n('hotels', 'susa') + n('guesthouses', 'susa') }) + placeLinks(pick('guesthouses_susa', 2).concat(pick('hotels_xankendi', 2), pick('hotels_susa', 2))) };
@@ -673,7 +621,8 @@ async function sendTicket(btn) {
   if (!v('opName') || !v('opContact') || !v('opMsg')) { document.getElementById('opErr').innerText = d.op_need; return; }
   btn.disabled = true;
   try {
-    const t = await API.createTicket({ name: v('opName'), contact: v('opContact'), message: v('opMsg'), chatId: supSession, chat: supHistory.slice(-12), lang: currentLang });
+    const log = (AZT.get(AZT.K.support, []).find(s => s.id === supSession) || {}).messages || [];
+    const t = await API.createTicket({ name: v('opName'), contact: v('opContact'), message: v('opMsg'), chatId: supSession, chat: log.slice(-12), lang: currentLang });
     btn.closest('.op-box').outerHTML = `<p style="margin-top:8px"><i class="fa-solid fa-circle-check" style="color:var(--brand)"></i> ${esc(fmt(d.op_sent, { c: t.code }))}</p>`;
     supLog('bot', fmt(d.op_sent, { c: t.code }), 'local');
   } catch (e) { btn.disabled = false; document.getElementById('opErr').innerText = d.bk_err_send; }
@@ -688,7 +637,7 @@ async function aiAnswer(question) {
   const st = AZT.settings(); if (!st.aiKey) return null;
   const places = Object.keys(categoryData).map(k => k + ': ' + categoryData[k].map(x => x.name.AZ).join(', ')).join('\n');
   const tours = allTours.map(t => L(t.title) + ' (' + t.price + ' AZN)').join('; ');
-  const prompt = `Sən AzTurizm Guide saytının köməkçisisən. Yalnız Xankəndi və Şuşa turizmi, saytdakı məkanlar, turlar və səfər haqqında qısa (3-5 cümlə), dəqiq cavab ver. Bilmədiyin faktı uydurma; səfər qaydaları üçün rəsmi mənbələrə yönləndir. Mina təhlükəsi barədə soruşulsa, yoldan çıxmamağı və 112-yə zəng etməyi tövsiyə et. Sualı həll edə bilmirsənsə, yalnız "OPERATOR" sözü ilə cavab ver. Cavabın dili: ${{ AZ: 'Azərbaycan', ENG: 'English', RU: 'Русский' }[lang]}.\nMəkanlar:\n${places}\nTurlar: ${tours}\n\nSual: ${question}`;
+  const prompt = `Sən AzTourism Guide saytının köməkçisisən. Yalnız Xankəndi və Şuşa turizmi, saytdakı məkanlar, turlar və səfər haqqında qısa (3-5 cümlə), dəqiq cavab ver. Bilmədiyin faktı uydurma; səfər qaydaları üçün rəsmi mənbələrə yönləndir. Mina təhlükəsi barədə soruşulsa, yoldan çıxmamağı və 112-yə zəng etməyi tövsiyə et. Sualı həll edə bilmirsənsə, yalnız "OPERATOR" sözü ilə cavab ver. Cavabın dili: ${{ AZ: 'Azərbaycan', ENG: 'English', RU: 'Русский' }[lang]}.\nMəkanlar:\n${places}\nTurlar: ${tours}\n\nSual: ${question}`;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(st.aiModel || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(st.aiKey)}`;
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }) });
   if (!r.ok) throw new Error('AI ' + r.status);
@@ -783,6 +732,7 @@ function applyLanguage() {
   const dict = T();
   document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (dict[k]) el.innerText = dict[k]; });
   document.getElementById('mapSearch').placeholder = dict.map_search;
+  if (AU.id && document.getElementById('audioModal').classList.contains('active')) renderAudio();
   document.getElementById('supportInput').placeholder = dict.sup_ph;
 }
 
@@ -796,17 +746,6 @@ document.addEventListener('keydown', e => {
   document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
 });
 
-// Server əlçatan olmayanda (köhnə data.js göstərilmir)
-function showOffline() {
-  const text = { AZ: 'Serverlə əlaqə yoxdur. Məkanlar yüklənmədi.', ENG: 'Cannot reach the server. Places were not loaded.', RU: 'Нет связи с сервером. Места не загружены.' }[currentLang];
-  const el = document.createElement('div');
-  el.setAttribute('role', 'alert');
-  el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:10000;padding:14px;background:#b91c1c;color:#fff;text-align:center;font-weight:600;cursor:pointer';
-  el.textContent = text + ' ↻';
-  el.onclick = () => location.reload();
-  document.body.appendChild(el);
-}
-
 // =====================================================================
 // BAŞLANĞIC
 // =====================================================================
@@ -814,18 +753,19 @@ window.addEventListener('DOMContentLoaded', async () => {
   try { const t = localStorage.getItem('azturizm_theme'); if (t) setTheme(t); } catch (e) {}
   try { const l = localStorage.getItem('azturizm_lang'); if (l && translations[l]) currentLang = l; } catch (e) {}
   try { await API.init(); } catch (e) {}
-  let offline = false;
-  try { await API.loadPlaces(); } catch (e) { offline = true; }
-  normalizePlaces();
-  try { await API.loadRatings(); } catch (e) {}
   try { allBiz = await API.publicBusinesses(); mergeBusinesses(allBiz); } catch (e) { allBiz = []; }
-  try { allTours = await API.publicTours(); } catch (e) { allTours = []; }
-  let oauthError = null;
-  try { await GoogleAuth.finish(); } catch (e) { oauthError = e; }
+  try { const ts = await API.publicTours(); allTours = ts.filter(t => t.kind !== 'experience'); allExps = ts.filter(t => t.kind === 'experience'); } catch (e) { allTours = []; allExps = []; }
+  try { allCompanions = await API.publicCompanions(); } catch (e) { allCompanions = []; }
+  try { allTransport = await API.publicTransport(); } catch (e) { allTransport = []; }
   try { favs = await API.favorites(); } catch (e) { favs = []; }
   try { currentUser = await API.me(); isLoggedIn = !!currentUser; } catch (e) {}
   selectLanguage(currentLang);
   handlePaymentReturn();
-  if (offline) showOffline();
-  if (oauthError) { openAuthModal('login'); showEmailForm('login', GoogleAuth.message(oauthError)); }
+  maybeShowPopup();
+  if (location.protocol !== 'file:' && offlineInfo()) registerSW();
+  if (!navigator.onLine) document.body.classList.add('is-offline');
 });
+// "Daha çox" menyusu
+function toggleMore(e) { e.stopPropagation(); document.getElementById('moreMenu').classList.toggle('open'); }
+function closeMore() { const m = document.getElementById('moreMenu'); if (m) m.classList.remove('open'); }
+document.addEventListener('click', closeMore);

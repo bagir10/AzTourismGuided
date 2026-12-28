@@ -16,15 +16,19 @@ const AZT = {
     favorites: 'azt_favorites',       // sevimlilər: ["kat|id", "tour|id"]
     businesses: 'azt_businesses',     // biznes hesabları (test rejimi)
     bizSession: 'azt_biz_session',    // daxil olmuş biznesin id-si
-    tours: 'azt_tours',               // tur paketləri (AzTurizm + şirkətlər)
+    tours: 'azt_tours',               // tur paketləri (AzTourism + şirkətlər)
     requests: 'azt_trip_requests',    // fərdi səyahət sorğuları və təkliflər
     tickets: 'azt_tickets',           // operatora müraciətlər
-    buddyPosts: 'azt_buddy_posts',    // yol yoldaşı elanları
-    buddyReqs: 'azt_buddy_requests',  // elanlara qoşulma müraciətləri
-    events: 'azt_daily_events',       // "Bu gün": tədbirlər
-    roadAlerts: 'azt_road_alerts',    // "Bu gün": yol xəbərləri
-    zones: 'azt_zones',               // təhlükəli / qadağan zonalar
-    seeded: 'azt_demo_seeded'         // demo data yazılıbmı
+    checkins: 'azt_checkins',         // check-in-lər (coin sistemi)
+    coins: 'azt_coins',               // coin hərəkətləri [{ email, amount, reason, at }]
+    coupons: 'azt_coupons',           // endirim kuponları
+    news: 'azt_news',                 // «Bu gün»: tədbirlər və yol xəbərləri
+    groups: 'azt_group_trips',        // birgə səyahət sorğuları
+    blog: 'azt_blog',                 // bloq məqalələri
+    popups: 'azt_popups',             // pop-up kampaniyalar
+    stories: 'azt_stories',           // admin story-ləri (şəkil/video)
+    featured: 'azt_featured_reviews', // ana səhifədə göstərilən rəylər (id siyahısı)
+    seeded: 'azt_demo_seeded3'        // demo data yazılıbmı
   },
   DEFAULT_ADMIN_PASS: 'admin123',
 

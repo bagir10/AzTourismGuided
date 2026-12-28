@@ -42,3 +42,15 @@ Sayt yerli işləyir: proje/index.html brauzerdə açılır (zip-in içindən a�
 
 7. YENİ SÖHBƏTƏ İLK MESAJ
 "Bu, AzTurizm Guide layihəsinin davamıdır. proje qovluğunu zip edib əlavə etdim (images-siz) və layihe-qeydleri.txt. Qeydləri oxu və davam edək: [növbəti iş]."
+
+=== 28.12.2026: Səidənin yeni frontend versiyası (branch: seide/aztourism-yenilikler) ===
+- Brend adı: AzTourism Guide. Sayt və admin/biznes panelləri AZ/EN/RU.
+- Təhlükəsizlik bölməsi (qaydalar, zonalar) çıxarıldı → js/zones-data.js silindi.
+- Yeni bölmələr: Bu gün (hava, xəbərlər), Təcrübələr, Endirimli turlar, Abunə (Free/Plus/Pro), Kep tələbələr (bəxşiş), Birgə səyahət,
+  Coin və kolleksiya (check-in), Səsli bələdçi, Nəqliyyat (8 nəfərlik Vitalar), Bloq, Bölgələr (interaktiv Azərbaycan xəritəsi),
+  ana səhifədə Jolly üslubunda axtarış, story dairələri, pop-up, rəy karuseli.
+- Xəritə: Google Maps saytın içində (MapLibre əvəzinə). js/geo-data.js koordinatları saxlanılıb və məkanlara avtomatik yazılır.
+- js/buddy.js → js/community.js-dəki "Birgə səyahət" ilə əvəz olunub.
+- js/google-auth.js faylda qalıb, amma yeni index.html-ə hələ qoşulmayıb (giriş pəncərəsi dəyişib).
+- Yeni fayllar: js/home.js, content.js, regions.js, regions-data.js, panel-i18n.js, community.js, rewards.js, stories.js, audio.js, sw.js
+- Backend tapşırıqları: docs/BACKEND-TAPSIRIQ.md
