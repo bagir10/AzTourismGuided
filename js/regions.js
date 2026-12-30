@@ -6,7 +6,7 @@ const REGION_LABEL_FIX = { baku: [905, 338], 'absheron-khizi': [790, 300] };
 // Rayon kartlarının şəkli: images/regions/<id>.jpg qoyulsa avtomatik görünür
 const DISTRICT_IMG = { susa: 'images/susa-qalasi.jpg', xankendi: 'images/zefer-parki.jpg' };
 // images/regions/ qovluğunda şəkli olan rayonlar (yeni şəkil əlavə edəndə id-ni bura yazın)
-const REGION_PHOTOS = ["absheron", "agstafa", "agsu", "astara", "baku", "balakan", "dashkasan", "gabala", "gadabay", "gakh", "ganja", "gazakh", "gobustan", "goranboy", "goygol", "guba", "gusar", "ismayilli", "khachmaz", "khizi", "lankaran", "lerik", "masalli", "naftalan", "oghuz", "shabran", "shaki", "shamakhi", "shamkir", "siyazan", "tovuz", "yardimli", "zagatala"];
+const REGION_PHOTOS = ["absheron", "agdam", "agdash", "aghjabadi", "agstafa", "agsu", "astara", "babek", "baku", "balakan", "barda", "beylagan", "bilasuvar", "dashkasan", "fuzuli", "gabala", "gadabay", "gakh", "ganja", "gazakh", "gobustan", "goranboy", "goychay", "goygol", "guba", "gubadli", "gusar", "hajigabul", "imishli", "ismayilli", "jabrayil", "julfa", "kalbajar", "kangarli", "khachmaz", "khizi", "khojaly", "khojavend", "kurdamir", "lachin", "lankaran", "lerik", "masalli", "mingachevir", "naftalan", "nakhchivan-city", "neftchala", "oghuz", "ordubad", "saatli", "sabirabad", "sadarak", "salyan", "shabran", "shahbuz", "shaki", "shamakhi", "shamkir", "sharur", "siyazan", "susa", "tartar", "tovuz", "ujar", "yardimli", "yevlakh", "zagatala", "zangilan", "zardab"];
 const hasPhoto = id => !!DISTRICT_IMG[id] || REGION_PHOTOS.includes(id);
 // Saytda məlumatı olan rayonlar (categoryData şəhər açarı)
 const DISTRICT_DATA_KEY = { susa: 'susa', xankendi: 'xankendi' };
