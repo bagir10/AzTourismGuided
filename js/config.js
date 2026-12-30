@@ -5,8 +5,9 @@
 const ADMIN_EMAILS = ['admin@azturizm.az'];
 
 // Real Sİ üçün öz serverinin ünvanı: POST {question, lang} -> {answer}.
+// Server qoşuludursa (js/api.js → API_BASE) onun /ai/ask ünvanıdır; cavab gəlməsə daxili köməkçi işləyir.
 // Boşdursa: Admin paneldə yazılmış Gemini açarı (yalnız test) və ya daxili köməkçi işləyir.
-const AI_ENDPOINT = '';
+const AI_ENDPOINT = typeof API_BASE === 'string' && API_BASE ? API_BASE + '/ai/ask' : '';
 
 // Google ilə giriş (js/google-auth.js). Açarı backend öz .env faylından yazır; bura yalnız publishable açar yazıla bilər.
 const SUPABASE_URL = 'https://nnblttlpmpgqataooeql.supabase.co';

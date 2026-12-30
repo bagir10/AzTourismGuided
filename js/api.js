@@ -8,7 +8,9 @@
 //
 // Yükləmə sırası: data.js, data-susa.js, js/store.js, js/demo-data.js, js/api.js
 // =====================================================================
-const API_BASE = ''; // məsələn: 'https://api.azturizm.az/v1'
+// Canlı saytda (GitHub Pages) Render-dəki server, öz kompüterinizdə (localhost və ya fayl kimi açanda) test rejimi.
+// Backend saytı özü paylayanda bu sətri '/v1' ilə əvəz edir (backend/src/frontend.js), ona görə tək sətirdə qalmalıdır.
+const API_BASE = ['', 'localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'https://aztourismguide.onrender.com/v1';
 
 const API = {
   get live() { return !!API_BASE; },

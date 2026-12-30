@@ -51,9 +51,9 @@
 
 ## Backend necə qoşulur
 
-1. Server hazır olanda `js/api.js`-də `const API_BASE = ''` sətrinə serverin ünvanını yazın, məsələn `'https://api.azturizm.az/v1'`.
+1. Canlı server: `https://aztourismguide.onrender.com/v1`. Ünvan `js/api.js`-də `API_BASE` sətrindədir, `AI_ENDPOINT` ondan götürülür. Saytın ünvanı serverdə `CORS_ORIGINS`-də olmalıdır.
 2. Endpoint-lər `BACKEND-TAPSIRIQ.md`-dəki formatda qurulmalıdır. Onda frontend-də başqa dəyişiklik lazım olmur.
-3. `API_BASE` boş olanda sayt test rejimində işləyir. Hər endpoint hazır olduqca yoxlamaq olar.
+3. `localhost`-da və ya fayl kimi açanda `API_BASE` boşdur və sayt test rejimində işləyir.
 
 ---
 

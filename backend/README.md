@@ -25,7 +25,7 @@ npm start
 `AI_ENDPOINT='/v1/ai/ask'` edir, `data.js` / `data-susa.js`-i boş göndərir: məkanlar yalnız bazadan gəlir.
 Diskdəki fayllar dəyişmir (GitHub Pages test rejimində qalır).
 
-Sayt ayrı hostinqdədirsə: `js/api.js`-də `API_BASE`, `js/config.js`-də `AI_ENDPOINT` yazın, `.env`-də `CORS_ORIGINS`-ə saytın origin-ini əlavə edin.
+Sayt ayrı hostinqdədirsə (indi: GitHub Pages → `https://aztourismguide.onrender.com/v1`): `js/api.js`-də `API_BASE` yazın (`AI_ENDPOINT` ondan götürülür), serverin mühit dəyişənlərində `CORS_ORIGINS`-ə saytın origin-ini əlavə edin.
 
 ## Admin girişi (vacib)
 

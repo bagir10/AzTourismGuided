@@ -388,6 +388,18 @@ test('server qaydaları js/config.js ilə eynidir', () => {
   assert.deepEqual([c.GROUP_MAX, c.LASTMINUTE_MAX_DAYS], [rules.GROUP_MAX, rules.LASTMINUTE_MAX_DAYS]);
 });
 
+test('frontend ünvanları: canlı saytda Render, yerli açılışda test rejimi', () => {
+  const vm = require('node:vm'), src = f => fs.readFileSync(path.join(__dirname, '..', '..', 'js', f), 'utf8');
+  const urls = hostname => {
+    const ctx = vm.createContext({ location: { hostname } });
+    vm.runInContext(src('api.js') + '\n' + src('config.js') + '\n;this.out = [API_BASE, AI_ENDPOINT];', ctx);
+    return [...ctx.out];
+  };
+  const live = 'https://aztourismguide.onrender.com/v1';
+  assert.deepEqual(urls('bagir10.github.io'), [live, live + '/ai/ask']);
+  for (const h of ['localhost', '127.0.0.1', '']) assert.deepEqual(urls(h), ['', '']);
+});
+
 test('məzmun: xəbər, bloq, pop-up, story (admin yazır, sayt oxuyur)', async () => {
   const u = await makeUser('Oxucu'), H = 3600e3;
   const add = (kind, b, t = admin) => call('POST', '/v1/admin/' + kind, b, t);

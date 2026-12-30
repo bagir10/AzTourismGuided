@@ -30,11 +30,11 @@ function rewrite(file, ...replacements) {
 
 module.exports = function frontend() {
   const router = express.Router();
-  router.get('/js/api.js', rewrite('js/api.js', [/const API_BASE = '';/, "const API_BASE = '/v1';"]));
+  router.get('/js/api.js', rewrite('js/api.js', [/const API_BASE = .*;/, "const API_BASE = '/v1';"]));
   const key = publicKey();
-  const edits = [];
   // Dify qoşulmayıbsa sayt hər sualda 503 almır, birbaşa öz daxili köməkçisini işlədir
-  if (config.difyUrl && config.difyKey) edits.push([/const AI_ENDPOINT = '';/, "const AI_ENDPOINT = '/v1/ai/ask';"]);
+  const ai = config.difyUrl && config.difyKey ? '/v1/ai/ask' : '';
+  const edits = [[/const AI_ENDPOINT = .*;/, `const AI_ENDPOINT = '${ai}';`]];
   if (key) edits.push([/const SUPABASE_PUBLISHABLE_KEY = '[^']*';/, `const SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(key)};`]);
   if (key && config.supabaseUrl) edits.push([/const SUPABASE_URL = '[^']*';/, `const SUPABASE_URL = ${JSON.stringify(config.supabaseUrl)};`]);
   router.get('/js/config.js', rewrite('js/config.js', ...edits));
