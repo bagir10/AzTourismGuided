@@ -2,7 +2,8 @@ const path = require('path');
 const env = process.env;
 const root = path.join(__dirname, '..');
 const port = Number(env.PORT) || 3000;
-const publicUrl = (env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+// PUBLIC_URL yazılmayıbsa, Render öz ünvanını RENDER_EXTERNAL_URL-də verir
+const publicUrl = (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).replace(/\/+$/, '');
 const production = env.NODE_ENV === 'production';
 
 module.exports = {

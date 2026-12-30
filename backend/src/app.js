@@ -47,6 +47,7 @@ api.use('/uploads', require('./routes/uploads'));
 api.use('/admin', require('./routes/admin'));
 api.use((req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Belə endpoint yoxdur' } }));
 app.use('/v1', api);
+app.use(require('./routes/seo'));
 
 if (config.serveFrontend && fs.existsSync(path.join(config.frontendDir, 'index.html'))) app.use(require('./frontend')());
 

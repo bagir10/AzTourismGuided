@@ -317,7 +317,7 @@ Frontend: `js/rewards.js`, limitlər `js/config.js → REWARDS, REWARD_BADGES, R
 
 ### 19. İnteraktiv Azərbaycan xəritəsi və bölgələr
 - `js/regions-data.js`: 14 iqtisadi rayon və 74 rayon/şəhər (sərhədlər: geoBoundaries, CC BY 4.0, sadələşdirilmiş). Saytda `#/regions` → `#/region/:id` → `#/district/:id`.
-- Hazırda yalnız Şuşa və Xankəndi üzrə obyektlər var. Digər rayonlar üçün: məkanlar cədvəlinə `district` sahəsi əlavə edin (`categoryData` açarları `kateqoriya_rayon` formatındadır, məs. `hotels_quba`), `GET /places?district=quba`.
+- Hazırda yalnız Şuşa və Xankəndi üzrə obyektlər var. Digər rayonlar üçün: məkanlar cədvəlinə `district` sahəsi əlavə edin (`categoryData` açarları `kateqoriya_rayon` formatındadır, məs. `hotels_guba`), `GET /places?district=guba`. **Backend hazırdır.**
 - Rayon kartlarının şəkilləri: `images/regions/<rayon-id>.jpg` (məs. `images/regions/quba.jpg`). Real foto olmalıdır.
 
 ### 20. Real məzmun

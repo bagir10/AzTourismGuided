@@ -12,6 +12,7 @@ const content = require('../services/content');
 const groups = require('../services/groups');
 const plans = require('../services/plans');
 const rewards = require('../services/rewards');
+const { MAP_IDS } = require('../districts');
 const { notify } = require('../services/notify');
 const { removeOAuth } = require('../services/oauth');
 
@@ -139,7 +140,9 @@ function placeData(p) {
     hours: hours(p.hours)
   };
 }
-const CAT = /^(restaurants|hotels|guesthouses|parks|beauty|landmarks|shops)_(susa|xankendi)$/;
+// kateqoriya_rayon: hotels_susa, landmarks_guba (rayon id-ləri js/regions-data.js ilə eynidir)
+const CAT = /^(?:restaurants|hotels|guesthouses|parks|beauty|landmarks|shops)_([a-z-]+)$/;
+const validCat = k => { const m = CAT.exec(k || ''); return !!m && MAP_IDS.includes(m[1]); };
 async function placeRow(req) {
   let q = db.from('places').select('*').eq('id', req.params.id).order('seq');
   if (req.query.cat) q = q.eq('cat_key', String(req.query.cat));
@@ -149,7 +152,7 @@ async function placeRow(req) {
 router.get('/places', async (req, res) => res.json(await placesByCategory({ includeHidden: true })));
 router.post('/places', async (req, res) => {
   const b = req.body || {};
-  if (!CAT.test(b.catKey || '')) U.invalid('catKey düzgün deyil (məs. hotels_susa)');
+  if (!validCat(b.catKey)) U.invalid('catKey düzgün deyil (məs. hotels_susa)');
   const id = /^[\w-]{1,120}$/.test(b.id || '') ? b.id : U.uid('p');
   const data = placeData(b);
   try { await db.run(db.from('places').insert({ cat_key: b.catKey, id, hidden: !!b.hidden, data })); }

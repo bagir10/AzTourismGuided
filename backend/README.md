@@ -8,7 +8,7 @@ Node.js (Express) + Supabase (PostgreSQL, `@supabase/supabase-js`). **Node 22+**
 cd backend
 npm install
 cp .env.example .env     # PowerShell: copy .env.example .env
-# Supabase SQL Editor-da supabase_schema.sql, supabase_migration_travel_buddy.sql, supabase_migration_today.sql və supabase_migration_frontend_v2.sql işlədin, .env-ə SUPABASE_URL və SUPABASE_SECRET_KEY yazın
+# Supabase SQL Editor-da supabase_schema.sql, supabase_migration_travel_buddy.sql, supabase_migration_today.sql supabase_migration_frontend_v2.sql və supabase_migration_districts.sql işlədin, .env-ə SUPABASE_URL və SUPABASE_SECRET_KEY yazın
 npm run seed             # ilkin data + admin hesabı (parol konsola yazılır)
 npm start
 ```
@@ -52,6 +52,8 @@ Webhook: `POST /v1/payments/webhook`, başlıq `X-Signature` = gövdənin HMAC-S
 | Yol | Nə üçün |
 |---|---|
 | `GET /places`, `/places/:id`, `GET/POST /places/:id/reviews`, `DELETE /reviews/:id` | məkanlar, rəylər |
+| `GET /places?city=&category=&district=` | məkan filtri. Rayon: `shusha`, `khankendi` (və ya `susa`, `xankendi`), qalanları `js/regions-data.js`-dəki id (`guba`, `shaki` ...). Başqa rayona məkan: `POST /admin/places {catKey: "hotels_guba", ...}` |
+| `/blog/:slug`, `/sitemap.xml`, `/robots.txt` (`/v1`-siz) | botlar üçün hazır HTML (Open Graph, JSON-LD). Ünvanlar `PUBLIC_URL`-dən qurulur |
 | `POST /routes/plan {city,days,type}` | marşrut planlayıcı |
 | `POST /subscriptions`, `DELETE /subscriptions/:token` | abunəlik |
 | `POST /support/messages`, `GET/DELETE /admin/support` | söhbət jurnalı |
@@ -79,6 +81,7 @@ Supabase → SQL Editor: əvvəl `supabase_schema.sql`, sonra `supabase_seed.sql
 Yol yoldaşı bölməsi üçün `supabase_migration_travel_buddy.sql` işlədin (sxemdən sonra; mövcud bazaya da təhlükəsiz əlavə olunur).
 "Bu gün" bölməsi üçün eyni qayda ilə `supabase_migration_today.sql` işlədin (`daily_events`, `road_alerts`).
 Xəbərlər, birgə səyahət, abunə, coin, bloq, pop-up və story üçün `supabase_migration_frontend_v2.sql` işlədin (əvvəlkilərdən sonra; təkrar işlətmək təhlükəsizdir). İşlədilənə qədər bu bölmələr boş görünür, yazma əməliyyatları isə `MIGRATION_REQUIRED` (503) qaytarır.
+Rayon sahəsi (`places.district`) üçün `supabase_migration_districts.sql` işlədin (təkrar işlətmək təhlükəsizdir).
 Çinar Hotel üçün `supabase_seed_cinar_hotel.sql` işlədin (`supabase_seed.sql`-də yoxdur; təkrar işlətmək təhlükəsizdir).
 
 - RLS bütün cədvəllərdə açıqdır. `anon` açarı yalnız görünən məkanları, zonaları, aktiv turları, rəyləri (user_id-siz) və təhlükəsizlik mətnini oxuya bilər.

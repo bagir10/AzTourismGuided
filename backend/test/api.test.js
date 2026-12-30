@@ -181,6 +181,74 @@ test('paralel sorğular: təklif bir dəfə qəbul olunur, mesaj və təklif itm
   assert.equal(chat.messages.length, 5);
 });
 
+test('rayon filtri: district sahəsi, köhnə adlar, digər rayonlar', async () => {
+  const vm = require('node:vm'), ctx = vm.createContext({}), { MAP_IDS, districtOf } = require('../src/districts');
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'regions-data.js'), 'utf8') + ';this.ids = JSON.stringify(AZ_MAP.regions.flatMap(r => r.districts.map(d => d.id)))', ctx);
+  assert.deepEqual([...MAP_IDS].sort(), JSON.parse(ctx.ids).sort());
+
+  const get = async q => (await call('GET', '/v1/places' + q)).data, all = await get('');
+  const count = o => Object.values(o).flat().length, keys = async q => Object.keys(await get(q)).sort();
+  const shusha = await get('?district=shusha');
+  assert.ok(count(shusha) > 50 && Object.keys(shusha).every(k => k.endsWith('_susa')));
+  assert.ok(Object.values(shusha).flat().every(p => p.district === 'shusha'));
+  assert.deepEqual(await get('?district=susa'), shusha);
+  assert.equal(count(shusha) + count(await get('?district=khankendi')), count(all));
+  assert.deepEqual(await keys('?district=shusha&category=hotels'), ['hotels_susa']);
+  assert.deepEqual(await get('?district=guba'), {});
+  assert.equal((await call('GET', '/v1/places?district=yoxdur')).status, 400);
+
+  // Başqa rayona məkan: district cat_key-dən doldurulur
+  const add = catKey => call('POST', '/v1/admin/places', { catKey, id: 'quba-test', name: { AZ: 'Quba oteli' } }, admin);
+  assert.equal((await add('hotels_atlantida')).status, 400);
+  assert.equal((await add('hotels_guba')).status, 201);
+  assert.deepEqual((await get('?district=guba')).hotels_guba.map(p => [p.id, p.district]), [['quba-test', 'guba']]);
+  // Miqrasiyanın təkrarı əl ilə yazılmış rayonu dəyişmir
+  await db.run(db.from('places').update({ district: 'gusar' }).eq('id', 'quba-test'));
+  await fake.pg.exec(fs.readFileSync(path.join(__dirname, '..', 'supabase_migration_districts.sql'), 'utf8'));
+  assert.deepEqual(await keys('?district=gusar'), ['hotels_guba']);
+  await db.run(db.from('places').delete().eq('id', 'quba-test'));
+  // Sütun hələ yoxdursa da filtr işləyir
+  assert.deepEqual([{ cat_key: 'hotels_xankendi' }, { cat_key: 'parks_guba' }].map(districtOf), ['khankendi', 'guba']);
+});
+
+test('SEO: /blog/:slug, sitemap.xml, robots.txt', async () => {
+  const add = b => call('POST', '/v1/admin/blog', { published: true, date: '2026-12-20', ...b }, admin);
+  const p = (await add({ title: { AZ: 'Şuşa "qalası" <b>' }, excerpt: { AZ: 'Qısa & maraqlı' }, cover: 'images/hero.jpg', author: 'Aysel', tags: ['susa'],
+    body: { AZ: '## Giriş\n\n**Qalın** mətn </script><script>alert(1)</script>\n\n[Turlar](#/tours) və [mənbə](https://example.com/a?b=1&c=2)' } })).data;
+  const long = (await add({ title: { ENG: 'English only' }, body: { ENG: 'word '.repeat(100) } })).data;
+  const draft = (await add({ title: { AZ: 'Qaralama' }, body: { AZ: 'x' }, published: false })).data;
+
+  const r = await call('GET', '/blog/' + p.slug), html = r.data, link = 'http://localhost:3000/blog/' + p.slug;
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /^text\/html/);
+  assert.ok(html.includes('<title>Şuşa &quot;qalası&quot; &lt;b&gt; · AzTourism Guide</title>'));
+  assert.ok(html.includes('<meta name="description" content="Qısa &amp; maraqlı">'));
+  assert.ok(html.includes(`<link rel="canonical" href="${link}">`));
+  for (const [k, v] of [['og:title', 'Şuşa &quot;qalası&quot; &lt;b&gt;'], ['og:description', 'Qısa &amp; maraqlı'], ['og:image', 'http://localhost:3000/images/hero.jpg'], ['og:url', link], ['og:type', 'article']])
+    assert.ok(html.includes(`<meta property="${k}" content="${v}">`), k);
+  const ld = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)[1]);
+  assert.deepEqual([ld['@type'], ld.headline, ld.datePublished, ld.author.name, ld.mainEntityOfPage['@id']], ['BlogPosting', 'Şuşa "qalası" <b>', '2026-12-20', 'Aysel', link]);
+  assert.ok(html.includes('<h2>Giriş</h2>') && html.includes('<b>Qalın</b>') && !html.includes('<script>alert'));
+  assert.ok(html.includes('<a href="http://localhost:3000/#/tours">Turlar</a>') && html.includes('<a href="https://example.com/a?b=1&amp;c=2">mənbə</a>'));
+
+  const en = (await call('GET', '/blog/' + long.slug)).data;
+  assert.match(en, /<html lang="en">/);
+  assert.ok(/<meta name="description" content="([^"]+)">/.exec(en)[1].length <= 160);
+  for (const s of [draft.slug, 'yoxdur']) {
+    const x = await call('GET', '/blog/' + s);
+    assert.equal(x.status, 404);
+    assert.match(x.data, /noindex/);
+  }
+
+  const map = await call('GET', '/sitemap.xml');
+  assert.match(map.headers.get('content-type'), /xml/);
+  assert.ok(map.data.includes(`<loc>${link}</loc><lastmod>20`) && map.data.includes('<loc>http://localhost:3000/</loc>') && !map.data.includes(draft.slug));
+  const robots = await call('GET', '/robots.txt');
+  assert.match(robots.headers.get('content-type'), /^text\/plain/);
+  assert.match(robots.data, /^User-agent: \*\nDisallow: \/admin\.html\n\nSitemap: http:\/\/localhost:3000\/sitemap\.xml\n$/);
+  for (const x of [p, long, draft]) await call('DELETE', '/v1/admin/blog/' + x.id, undefined, admin);
+});
+
 test('Google girişi: yeni hesab, təhlükəsiz birləşdirmə, rədd halları', async () => {
   const google = (email, { method = 'oauth', verified = true, id = 'auth-' + email } = {}) => {
     const token = ['h', Buffer.from(JSON.stringify({ amr: [{ method }], sub: id, n: Math.random() })).toString('base64url'), 's'].join('.');

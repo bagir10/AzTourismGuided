@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const db = require('../db');
+const { districtOf } = require('../districts');
 const { todayBaku, addDays } = require('../utils');
 const { LASTMINUTE_MAX_DAYS } = require('../rules');
 
@@ -44,14 +45,15 @@ function hasImage(src) {
   return fs.existsSync(path.join(config.frontendDir, src));
 }
 // { "hotels_susa": [ ... ] }
-async function placesByCategory({ includeHidden = false } = {}) {
+async function placesByCategory({ includeHidden = false, district } = {}) {
   const rows = await db.all(() => {
     const q = db.from('places').select('*').order('seq');
     return includeHidden ? q : q.eq('hidden', false);
   });
   const out = {};
   for (const r of rows) {
-    const p = { ...r.data, id: r.id };
+    if (district && districtOf(r) !== district) continue;
+    const p = { ...r.data, id: r.id, district: districtOf(r) };
     if (r.hidden) p.hidden = true;
     if (!hasImage(p.img || `images/${r.id}-1.jpg`)) p.noPhoto = true;
     // Admin siyahını olduğu kimi görür ki, redaktədə heç nə itməsin

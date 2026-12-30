@@ -81,7 +81,7 @@ module.exports = async function fakeSupabase() {
   const pg = new PGlite();
   await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
   // Miqrasiyalar iki dəfə işlədilir: təkrar işlətmək təhlükəsiz olmalıdır
-  const migrations = ['supabase_migration_travel_buddy.sql', 'supabase_migration_today.sql', 'supabase_migration_frontend_v2.sql'];
+  const migrations = ['supabase_migration_travel_buddy.sql', 'supabase_migration_today.sql', 'supabase_migration_frontend_v2.sql', 'supabase_migration_districts.sql'];
   for (const f of ['supabase_schema.sql', ...migrations, ...migrations]) await pg.exec(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'));
   // Supabase Auth təqlidi: users[token] = Auth istifadəçisi
   const users = {}, deleted = [];

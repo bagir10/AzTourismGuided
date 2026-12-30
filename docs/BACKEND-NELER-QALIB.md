@@ -52,12 +52,14 @@ Bağır `js/api.js`-in istifadə etdiyi bütün endpoint-ləri yazıb (Express +
 ### 4. Data
 - [x] **Çinar Hotel** (Xankəndi) bazaya əlavə olunub (`backend/supabase_seed_cinar_hotel.sql`). Şəkilləri (`images/cinar-hotel-1..3.jpg`) hələ repoda yoxdur
 - [ ] Məkanların koordinatları: 180 məkandan yalnız 43-nün (`js/geo-data.js`) koordinatı var. Qalanlarına `lat`, `lng` lazımdır (xəritə və GPS check-in üçün)
-- [ ] Digər rayonlar üçün məkanlar: `places` cədvəlinə `district` sahəsi (`quba`, `shaki` ...) və `GET /places?district=`. Rayon kartlarının şəkilləri hazırdır: `images/regions/`
+- [x] `places.district` sahəsi (`backend/supabase_migration_districts.sql`) və `GET /places?district=guba`
+- [ ] Digər rayonlar üçün məkanların özləri (`catKey`: `hotels_guba` və s.) və saytda göstərilməsi: `js/regions.js` → `DISTRICT_DATA_KEY`. Rayon kartlarının şəkilləri hazırdır: `images/regions/`
 - [ ] Səsli bələdçi mətnləri: `stories` cədvəli və admin redaktoru, mətnlər tarixçi tərəfindən yoxlanmalıdır (`verifiedBy`, `verifiedAt`)
 
 ### 5. SEO (bloq)
-- [ ] Sayt hash ilə işləyir (`#/blog/slug`), Google bunu zəif indeksləyir. Server hər məqalə üçün ayrıca HTML səhifə verməlidir (`/blog/slug`): `<title>`, `<meta description>`, Open Graph, JSON-LD `BlogPosting`
-- [ ] `sitemap.xml` və `robots.txt`
+- [x] Hər məqalə üçün serverdə ayrıca HTML səhifə: `/blog/slug` (`<title>`, `<meta description>`, Open Graph, JSON-LD `BlogPosting`)
+- [x] `sitemap.xml` və `robots.txt`
+- [ ] Google Search Console-da serverin ünvanını təsdiqləyib `sitemap.xml`-i göndərmək
 
 ### 6. Google ilə giriş
 - [x] Giriş pəncərəsindəki "Google ilə daxil ol" düyməsi `js/google-auth.js` və `POST /auth/oauth` ilə birləşdirilib

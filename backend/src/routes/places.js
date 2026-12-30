@@ -3,13 +3,15 @@ const router = require('express').Router();
 const db = require('../db');
 const A = require('../auth');
 const { placesByCategory, findBusiness, findTour } = require('../services/catalog');
+const { parseDistrict } = require('../districts');
 const U = require('../utils');
 
-// GET /places?city=susa&category=hotels
+// GET /places?city=susa&category=hotels&district=guba
 router.get('/', async (req, res) => {
   const { city, category } = req.query;
+  const district = req.query.district ? parseDistrict(req.query.district) : undefined;
   const out = {};
-  for (const [key, items] of Object.entries(await placesByCategory())) {
+  for (const [key, items] of Object.entries(await placesByCategory({ district }))) {
     const [cat, c] = key.split('_');
     if ((!city || city === c) && (!category || category === cat)) out[key] = items;
   }
