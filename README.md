@@ -43,7 +43,7 @@
 | `js/google-auth.js` | Google ilə giriş (Supabase). Yeni index.html-ə hələ qoşulmayıb |
 | `images/` | Logo və şəkillər |
 | `backend/` | Node.js + Supabase server (bax `backend/README.md`) |
-| `docs/` | `BACKEND-TAPSIRIQ.md`, layihə qeydləri |
+| `docs/` | `BACKEND-TAPSIRIQ.md`, `BACKEND-NELER-QALIB.md` (backend-in hazır və qalan işləri), layihə qeydləri |
 | **`js/api.js`** | **Backend ilə əlaqə: serverə gedən bütün sorğular yalnız bu fayldadır** |
 | `js/config.js` | Admin e-poçtu, Sİ ünvanı, Google Maps açarı, abunə və coin limitləri |
 | `js/store.js`, `js/demo-data.js` | Yalnız test rejimi üçündür, server qoşulanda lazım olmayacaq |

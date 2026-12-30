@@ -1,0 +1,77 @@
+# Backend: nələr hazırdır, nələr qalıb
+
+Yoxlama tarixi: 30 dekabr 2026. `backend/` qovluğundakı kod və `npm test` nəticəsi əsasında yazılıb.
+
+Ətraflı texniki spesifikasiya (endpoint-lər, data formatları): [BACKEND-TAPSIRIQ.md](BACKEND-TAPSIRIQ.md).
+Serverin işə salınması: [backend/README.md](../backend/README.md).
+
+---
+
+## Hazırdır ✅
+
+Bağır `js/api.js`-in istifadə etdiyi bütün endpoint-ləri yazıb (Express + Supabase). `npm test`: **20 test, hamısı keçir**.
+
+- [x] Qeydiyyat, giriş, profil, rollar (turist / biznes / admin), parollar bcrypt ilə
+- [x] Məkanlar bazadan (`/places`), admin redaktəsi, rəylər, sevimlilər
+- [x] Bizneslər: qeydiyyat, admin təsdiqi, biznes paneli, tələbə bileti (yalnız admin görür)
+- [x] Tur paketləri, endirimli (son an) turlar, mini-təcrübələr
+- [x] Rezervlər və status axını: `pending → confirmed → paid → completed`
+- [x] Fərdi sorğu → 3 şirkət → təkliflər → seçim
+- [x] Abunə paketləri və həftəlik sorğu limiti (serverdə yoxlanılır)
+- [x] Kep tələbələr, birgə səyahət, nəqliyyat (Vitalar)
+- [x] Coin və check-in: məsafə, şəkil vaxtı, sürət və gündəlik limit **serverdə** yoxlanılır; QR, kuponlar, admin ləğvi
+- [x] Bu gün: tədbirlər (bitmə vaxtı keçəndə gizlənir)
+- [x] Bloq, pop-up, story, rəy karuseli (admin CRUD daxil)
+- [x] Dəstək: Sİ köməkçi (Dify.ai) + operator müraciətləri
+- [x] Ödəniş axını və webhook (hələlik test rejimi, `PAYMENT_PROVIDER=mock`)
+- [x] Rate limit, CORS, şəkil yükləmə limitləri
+
+---
+
+## Qalan işlər
+
+### 1. Serveri canlıya çıxarmaq (ən vacib)
+- [ ] Supabase layihəsi: `supabase_schema.sql` və 3 migrasiya faylını işlətmək, `npm run seed`
+- [ ] Hostinq və domen (məs. `api.aztourism.az`), HTTPS
+- [ ] `.env`: `NODE_ENV=production`, `SUPABASE_URL`, `SUPABASE_SECRET`, güclü `ADMIN_PASSWORD`, `PAYMENT_WEBHOOK_SECRET`, `CORS_ORIGINS`, `SEED_DEMO=false`, `TRUST_PROXY=1`
+- [ ] Frontend-i serverə qoşmaq. İki yol var:
+  - sayt GitHub Pages-də qalırsa: `js/api.js` → `API_BASE`, `js/config.js` → `AI_ENDPOINT`, `.env`-də `CORS_ORIGINS`-ə `https://bagir10.github.io` əlavə etmək;
+  - və ya `SERVE_FRONTEND=true`: server saytı özü paylayır.
+- [ ] Gündəlik ehtiyat nüsxə: Supabase və `uploads/` qovluğu
+
+### 2. Onlayn ödəniş
+- [ ] Bank seçmək və müqavilə bağlamaq
+- [ ] `src/services/payments.js`: `createSession` və `refund`-u bank API-si ilə əvəz etmək
+- [ ] Webhook imzasını bankın formatına uyğunlaşdırmaq
+- [ ] Abunə ödənişi (Pro 45 AZN, Plus 25 AZN) eyni bank axını ilə
+
+### 3. Bildirişlər
+- [ ] E-poçt / SMS xidməti: `NOTIFY_WEBHOOK_URL` (yeni rezerv, təsdiq, təklif gəldi, təcrübənin görüş yeri)
+- [ ] Bildirişlər istifadəçinin dilində (AZ / EN / RU)
+
+### 4. Data
+- [ ] **Çinar Hotel** (Xankəndi) bazaya əlavə edilməlidir. Seed yalnız boş bazaya yazır, ona görə admin paneldən və ya SQL ilə əlavə edin (məlumat `js/data.js`-də, id `cinar-hotel`)
+- [ ] Məkanların koordinatları: 180 məkandan yalnız 43-nün (`js/geo-data.js`) koordinatı var. Qalanlarına `lat`, `lng` lazımdır (xəritə və GPS check-in üçün)
+- [ ] Digər rayonlar üçün məkanlar: `places` cədvəlinə `district` sahəsi (`quba`, `shaki` ...) və `GET /places?district=`. Rayon kartlarının şəkilləri hazırdır: `images/regions/`
+- [ ] Səsli bələdçi mətnləri: `stories` cədvəli və admin redaktoru, mətnlər tarixçi tərəfindən yoxlanmalıdır (`verifiedBy`, `verifiedAt`)
+
+### 5. SEO (bloq)
+- [ ] Sayt hash ilə işləyir (`#/blog/slug`), Google bunu zəif indeksləyir. Server hər məqalə üçün ayrıca HTML səhifə verməlidir (`/blog/slug`): `<title>`, `<meta description>`, Open Graph, JSON-LD `BlogPosting`
+- [ ] `sitemap.xml` və `robots.txt`
+
+### 6. Google ilə giriş
+- [ ] `js/google-auth.js` faylda var, amma yeni `index.html`-ə qoşulmayıb. Giriş pəncərəsinə "Google ilə daxil ol" düyməsi əlavə edib backend-in `oauthLogin`-i ilə birləşdirmək
+
+### 7. Köhnə hissələri təmizləmək (istəyə görə)
+Frontend-dən çıxarılıb, backend-də hələ qalır:
+- [ ] `/zones` (təhlükəsizlik bölməsi çıxarılıb)
+- [ ] `/sos`
+- [ ] `/buddies` (yerini `/group-trips` tutub)
+- [ ] `/admin/road-alerts` (yol xəbərləri çıxarılıb)
+
+### 8. Komanda qərarları
+- [ ] Plus paketinə nə daxil olacaq
+- [ ] Mini-təcrübələrdə komissiya faizi (hazırda 12%)
+- [ ] Ləğv və geri qaytarma qaydaları
+- [ ] Pop-up üçün real təklif (məs. qeydiyyat bonusu varsa, backend-də bonusun hesaba yazılması)
+- [ ] Video story-lər üçün fayl saxlama (mp4, maks. 30 san.)
