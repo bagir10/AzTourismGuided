@@ -25,7 +25,8 @@ module.exports = {
   seedDemo: env.SEED_DEMO === 'true' && !production,
   paymentProvider: env.PAYMENT_PROVIDER || (production ? 'none' : 'mock'),
   webhookSecret: env.PAYMENT_WEBHOOK_SECRET || '',
-  difyUrl: (env.DIFY_API_URL || '').replace(/\/+$/, ''),
-  difyKey: env.DIFY_API_KEY || '',
+  geminiKey: (env.GEMINI_API_KEY || '').trim(),
+  // gemini-2.5-flash yeni açarlara bağlıdır, Google əvəzinə bu modeli tövsiyə edir
+  geminiModel: (env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim(),
   notifyUrl: env.NOTIFY_WEBHOOK_URL || ''
 };

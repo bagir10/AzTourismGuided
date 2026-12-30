@@ -5,7 +5,7 @@ const fs = require('fs');
 Object.assign(process.env, {
   SUPABASE_URL: '', SUPABASE_SECRET_KEY: '', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock', PAYMENT_WEBHOOK_SECRET: 'test-secret', SEED_DEMO: 'true',
   ADMIN_EMAIL: 'admin@azturizm.az', ADMIN_PASSWORD: 'admin-test-123', PUBLIC_URL: 'http://localhost:3000',
-  UPLOAD_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'azt-')), DIFY_API_KEY: '', NOTIFY_WEBHOOK_URL: '', CORS_ORIGINS: 'http://localhost:5500', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test'
+  UPLOAD_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'azt-')), GEMINI_API_KEY: '', NOTIFY_WEBHOOK_URL: '', CORS_ORIGINS: 'http://localhost:5500', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test'
 });
 const test = require('node:test');
 const assert = require('node:assert');
@@ -103,6 +103,40 @@ test('açıq endpoint-lər, marşrut, AI, dəstək, SOS, abunə', async () => {
   assert.equal((await call('POST', `/v1/admin/support/tickets/${t.data.id}/reply`, { text: 'cavab' }, admin)).data.status, 'answered');
   assert.equal((await call('POST', '/v1/sos', { lat: 39.7, lng: 46.7 })).data.emergency, '112');
   assert.equal((await call('POST', '/v1/subscriptions', { email: 's@s.az' })).status, 201);
+});
+
+test('Sİ köməkçi: Gemini sorğusu, dil, OPERATOR, xəta', async t => {
+  const config = require('../src/config'), realFetch = globalThis.fetch, sent = [];
+  let reply = () => Response.json({ candidates: [{ content: { parts: [{ text: 'fikir', thought: true }, { text: ' Привет ' }] } }] });
+  globalThis.fetch = (url, opt) => {
+    if (!String(url).includes('generativelanguage.googleapis.com')) return realFetch(url, opt);
+    sent.push({ url: String(url), headers: opt.headers, body: JSON.parse(opt.body) });
+    return Promise.resolve(reply());
+  };
+  t.after(() => { globalThis.fetch = realFetch; config.geminiKey = ''; });
+  config.geminiKey = 'gizli-acar';
+  const ask = body => call('POST', '/v1/ai/ask', body);
+  assert.deepEqual((await ask({ question: 'Что посмотреть?', lang: 'RU' })).data, { answer: 'Привет' });
+  const { url, headers, body } = sent[0], system = body.systemInstruction.parts[0].text;
+  assert.ok(url.endsWith('/v1beta/models/' + config.geminiModel + ':generateContent'));
+  assert.equal(headers['x-goog-api-key'], 'gizli-acar');
+  assert.equal(body.contents[0].parts[0].text, 'Что посмотреть?');
+  assert.match(system, /Şuşa və Xankəndi üzrə turizm bələdçisi/);
+  assert.match(system, /Saytın dili: Русский/);
+  assert.match(system, /landmarks_susa: .+/);
+  assert.equal((await ask({ question: '' })).status, 400);
+  // Boş cavab (məs. təhlükəsizlik filtri) → operator forması
+  reply = () => Response.json({ candidates: [{ finishReason: 'SAFETY' }] });
+  assert.equal((await ask({ question: 'x' })).data.answer, 'OPERATOR');
+  // Müvəqqəti 503 bir dəfə təkrar edilir
+  let n = 0;
+  reply = () => (++n === 1 ? new Response('yüklənib', { status: 503 }) : Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+  assert.equal((await ask({ question: 'x' })).data.answer, 'ok');
+  assert.equal(n, 2);
+  reply = () => new Response('gizli-acar yanlışdır', { status: 403 });
+  const err = await ask({ question: 'x' });
+  assert.equal(err.status, 502);
+  assert.doesNotMatch(JSON.stringify(err.data), /gizli-acar/);
 });
 
 test('rəylər, söhbət jurnalı, admin məkan və istifadəçi əməliyyatları', async () => {
@@ -681,12 +715,12 @@ test('frontend paylanır, gizli fayllar paylanmır', async () => {
   }
   assert.match((await call('GET', '/js/api.js')).data, /const API_BASE = '\/v1';/);
   assert.match((await call('GET', '/js/data.js')).data, /const categoryData = \{\};/);
-  // AI ünvanı yalnız Dify qoşulu olanda verilir
+  // AI ünvanı yalnız Gemini açarı olanda verilir
   assert.match((await call('GET', '/js/config.js')).data, /const AI_ENDPOINT = '';/);
-  const config = require('../src/config'), { difyUrl, difyKey } = config;
-  Object.assign(config, { difyUrl: 'http://dify.test/v1', difyKey: 'gizli-acar' });
+  const config = require('../src/config'), { geminiKey } = config;
+  Object.assign(config, { geminiKey: 'gizli-acar' });
   const app2 = require('express')().use(require('../src/frontend')()).listen(0);
-  Object.assign(config, { difyUrl, difyKey });
+  Object.assign(config, { geminiKey });
   const js = await (await fetch(`http://localhost:${app2.address().port}/js/config.js`)).text();
   app2.close();
   assert.match(js, /const AI_ENDPOINT = '\/v1\/ai\/ask';/);

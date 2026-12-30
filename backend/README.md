@@ -32,13 +32,10 @@ Sayt ayrı hostinqdədirsə (indi: GitHub Pages → `https://aztourismguide.onre
 Server rejimində `/admin.html` `ADMIN_EMAIL` və seed parolu ilə daxil olmağı tələb edir
 (`admin123` yalnız test rejimində işləyir).
 
-## Dify.ai çatbot
+## Sİ köməkçi (Google Gemini)
 
-`.env`: `DIFY_API_URL=https://api.dify.ai/v1`, `DIFY_API_KEY=app-...` (Chatflow tətbiqinin API açarı).
-Dify tətbiqində:
-- Start bloku: `lang` adlı mətn dəyişəni (dəyərlər: `Azərbaycan`, `English`, `Русский`).
-- LLM təlimatı: *"Yalnız Şuşa və Xankəndi turizmi haqqında, {{lang}} dilində qısa cavab ver. Bilik bazasında cavab yoxdursa, yalnız OPERATOR sözünü yaz."*
-- Knowledge bazasına məkan məlumatlarını yükləyin (`seed/data.json`).
+`.env`: `GEMINI_API_KEY=...` (Google AI Studio). Model: `gemini-3.5-flash-lite`, dəyişmək üçün `GEMINI_MODEL` yazın.
+Təlimat `src/routes/ai.js`-dədir; məkan və turların adları bazadan əlavə olunur (10 dəqiqəlik keş).
 
 Açar boşdursa `/v1/ai/ask` 503 qaytarır və sayt öz daxili köməkçisini işlədir.
 

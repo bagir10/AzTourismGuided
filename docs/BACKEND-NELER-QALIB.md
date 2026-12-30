@@ -22,7 +22,7 @@ Bağır `js/api.js`-in istifadə etdiyi bütün endpoint-ləri yazıb (Express +
 - [x] Coin və check-in: məsafə, şəkil vaxtı, sürət və gündəlik limit **serverdə** yoxlanılır; QR, kuponlar, admin ləğvi
 - [x] Bu gün: tədbirlər (bitmə vaxtı keçəndə gizlənir)
 - [x] Bloq, pop-up, story, rəy karuseli (admin CRUD daxil)
-- [x] Dəstək: Sİ köməkçi (Dify.ai) + operator müraciətləri
+- [x] Dəstək: Sİ köməkçi (Google Gemini) + operator müraciətləri
 - [x] Ödəniş axını və webhook (hələlik test rejimi, `PAYMENT_PROVIDER=mock`)
 - [x] Rate limit, CORS, şəkil yükləmə limitləri
 
