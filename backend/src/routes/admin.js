@@ -6,7 +6,6 @@ const { bizObject, listTours, placesByCategory, findBusiness } = require('../ser
 const bookings = require('../services/bookings');
 const tours = require('../services/tours');
 const trips = require('../services/trips');
-const buddies = require('../services/buddies');
 const today = require('../services/today');
 const { storeImage, readPrivate, removePrivate } = require('../services/images');
 const content = require('../services/content');
@@ -60,10 +59,6 @@ router.delete('/tours/:id', async (req, res) => res.json(await tours.remove(req.
 // ---- Fərdi sorğular ----
 router.get('/trip-requests', async (req, res) => res.json(await trips.all()));
 
-// ---- Yol yoldaşı elanları (moderasiya) ----
-router.get('/buddies', async (req, res) => res.json(await buddies.adminList()));
-router.delete('/buddies/:id', async (req, res) => { await buddies.adminRemove(req.params.id); res.json({}); });
-
 // ---- Məzmun: /admin/news, /admin/blog, /admin/popups, /admin/stories ----
 content.kinds.forEach(kind => {
   router.get('/' + kind, async (req, res) => res.json(await content.list(kind)));
@@ -81,7 +76,7 @@ router.get('/checkins', async (req, res) => res.json(await rewards.adminCheckins
 router.post('/checkins/:id/revoke', async (req, res) => res.json(await rewards.revoke(req.params.id)));
 router.get('/coupons', async (req, res) => res.json(await rewards.adminCoupons()));
 
-// ---- "Bu gün": tədbirlər (/events) və yol xəbərləri (/road-alerts) ----
+// ---- "Bu gün": tədbirlər (/events) ----
 today.kinds.forEach(kind => {
   router.get('/' + kind, async (req, res) => res.json(await today.adminList(kind)));
   router.post('/' + kind, async (req, res) => res.status(201).json(await today.create(kind, req.body || {})));
@@ -118,33 +113,6 @@ router.post('/reviews/:id/feature', async (req, res) => {
   await db.run(db.from('reviews').update({ featured: !r.featured }).eq('id', r.id));
   res.json({ id: r.id, featured: !r.featured });
 });
-
-// ---- Zonalar (yalnız rəsmi mənbə ilə) ----
-function zone(z, id) {
-  return {
-    id, level: U.oneOf(z.level, ['danger', 'restricted', 'caution'], 'level'),
-    cat: U.oneOf(z.cat, ['mine', 'reserve', 'build', 'route', 'drone', 'military'], 'cat'),
-    city: U.oneOf(z.city, ['susa', 'xankendi', 'both'], 'city'),
-    title: U.tri(z.title, 300), cat_t: U.tri(z.cat_t, 100), desc: U.tri(z.desc),
-    area: U.str(z.area, { max: 200 }), source: U.str(z.source, { max: 300, required: true, name: 'Rəsmi mənbə' }),
-    lat: U.optNum(z.lat, { min: -90, max: 90, name: 'lat' }), lng: U.optNum(z.lng, { min: -180, max: 180, name: 'lng' })
-  };
-}
-router.post('/zones', async (req, res) => {
-  const b = req.body || {};
-  const id = /^[\w-]{1,40}$/.test(b.id || '') ? b.id : U.uid('z');
-  const z = zone(b, id);
-  try { await db.run(db.from('zones').insert({ id, data: z })); }
-  catch (e) { if (db.isDuplicate(e)) U.fail(409, 'ID_EXISTS', 'Bu kodla zona var'); throw e; }
-  res.status(201).json(z);
-});
-router.put('/zones/:id', async (req, res) => {
-  const row = (await db.one(db.from('zones').select('data').eq('id', req.params.id))) || U.notFound();
-  const z = zone({ ...row.data, ...req.body }, req.params.id);
-  await db.run(db.from('zones').update({ data: z }).eq('id', z.id));
-  res.json(z);
-});
-router.delete('/zones/:id', async (req, res) => { await db.run(db.from('zones').delete().eq('id', req.params.id)); res.json({}); });
 
 // ---- Məkanlar ----
 // İş saatı: hər gün eynidirsə mətn ("09:00-18:00"), yoxsa 7 sətir (B.e. → Bazar), "" = bağlı. Boşdursa null (qeyd olunmayıb)
@@ -201,7 +169,7 @@ router.delete('/places/:id', async (req, res) => {
   res.json({});
 });
 
-// ---- İstifadəçilər, SOS, abunəçilər ----
+// ---- İstifadəçilər, abunəçilər ----
 router.get('/users', async (req, res) => {
   const [users, active] = await Promise.all([newest('users', 'created', 'id,name,email,phone,role,blocked,created,last_login'), plans.allActive()]);
   res.json(users.map(({ id, last_login, ...u }) => ({ ...u, lastLogin: last_login, plan: 'free', ...active.get(id) })));
@@ -224,12 +192,6 @@ router.delete('/users/:id', async (req, res) => {
   if (u.role === 'admin') U.fail(403, 'FORBIDDEN', 'Admin silinə bilməz');
   await removeOAuth(u.id);
   await db.run(db.from('users').delete().eq('id', u.id));
-  res.json({});
-});
-router.get('/sos', async (req, res) => res.json((await newest('sos_reports')).map(r => ({ ...r.data, status: r.status }))));
-router.post('/sos/:id/close', async (req, res) => {
-  const done = await db.run(db.from('sos_reports').update({ status: 'closed' }).eq('id', req.params.id).select('id'));
-  if (!done.length) U.notFound();
   res.json({});
 });
 router.get('/subscriptions', async (req, res) => res.json(await newest('subscriptions', 'created', 'email,lang,created')));

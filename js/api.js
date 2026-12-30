@@ -56,6 +56,11 @@ const API = {
     u.lastLogin = Date.now(); AZT.saveUsers(list); AZT.set(AZT.K.session, email);
     return API._pub(u);
   },
+  // Google girişi (js/google-auth.js): Supabase tokeni → adi sayt tokeni. Yalnız server rejimində
+  async oauthLogin(accessToken) {
+    const d = await API.req('POST', '/auth/oauth', { accessToken });
+    localStorage.setItem(API.TOKEN_KEY, d.token); return d.user;
+  },
   async logout() {
     if (API.live) { try { await API.req('POST', '/auth/logout'); } catch (e) {} localStorage.removeItem(API.TOKEN_KEY); return; }
     localStorage.removeItem(AZT.K.session);

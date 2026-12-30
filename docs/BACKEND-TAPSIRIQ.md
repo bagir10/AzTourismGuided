@@ -167,8 +167,7 @@ Tur rezervi adi rezerv kimidir: `place = { catKey: "tours", id: tourId, type: "t
 - Admin: `GET /admin/support/tickets`, `POST /admin/support/tickets/:id/reply {text, close}`. Cavab turistə e-poçt/SMS ilə də göndərilməlidir. Gələcəkdə real canlı çat (WebSocket) əlavə edilə bilər.
 
 ## 9. Təhlükəli / qadağan zonalar
-`{ id, level: danger|restricted|caution, title{}, desc{}, area, source, lat, lng }` — yalnız admin, mütləq rəsmi mənbə ilə.
-`GET /zones`, `POST/PUT/DELETE /admin/zones/:id`.
+Saytdan və backend-dən çıxarılıb (bax bölmə 11).
 
 ## 10. Sevimlilər və profil
 `GET /favorites`, `POST /favorites/toggle {key}` (açar: `"kat|id"` və ya `"tours|id"`); `PATCH /auth/me {name, phone}`; `POST /auth/password {oldPassword, newPassword}`.
@@ -280,7 +279,7 @@ Frontend: `js/rewards.js`, limitlər `js/config.js → REWARDS, REWARD_BADGES, R
 ## Dekabr 2026: düzəlişlər sənədi üzrə yeniliklər
 
 ### 11. Təhlükəsizlik bölməsi çıxarıldı
-- Təhlükəsizlik səhifəsi, qaydalar və təhlükəli zonalar saytdan və admin paneldən tamamilə çıxarılıb. `/zones` endpoint-ləri artıq lazım deyil.
+- Təhlükəsizlik səhifəsi, qaydalar və təhlükəli zonalar saytdan və admin paneldən tamamilə çıxarılıb. `/zones` endpoint-ləri backend-dən silinib.
 
 ### 12. Nəqliyyat: 8 nəfərlik Vitalar
 - Biznes tipi `transport`: `vehicle`, `seats`, `route{AZ,ENG,RU}`, `whatsapp`, `phone`, `cover` (maşının real şəkli), `contactName`.

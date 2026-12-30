@@ -1,4 +1,4 @@
-// "Bu gün" səhifəsi: vaxtı keçməmiş tədbirlər və yol xəbərləri (hamıya açıqdır)
+// "Bu gün" səhifəsi: vaxtı keçməmiş tədbirlər (hamıya açıqdır)
 const router = require('express').Router();
 const today = require('../services/today');
 

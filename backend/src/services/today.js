@@ -1,4 +1,4 @@
-// "Bu gün" bölməsi: tədbirlər (daily_events) və yol xəbərləri (road_alerts).
+// "Bu gün" bölməsi: tədbirlər (daily_events).
 // Sayta yalnız vaxtı keçməmiş yazılar gedir, admin hamısını görür.
 const db = require('../db');
 const U = require('../utils');
@@ -29,20 +29,14 @@ const KINDS = {
       return r;
     },
     view: r => ({ startsAt: iso(r.starts_at), venue: r.venue, price: r.price === null ? null : Number(r.price), createdAt: iso(r.created_at) })
-  },
-  'road-alerts': {
-    table: 'road_alerts', prefix: 'ra', order: 'updated_at', ascending: false,
-    row: b => ({ ...common(b, ['repair', 'closed', 'fog', 'ice']), description: U.tri(b.desc, 1000) }),
-    view: r => ({ desc: r.description })
   }
 };
 const view = (k, r) => ({ id: r.id, city: r.city, type: r.type, title: r.title, source: r.source, expiresAt: iso(r.expires_at), updatedAt: iso(r.updated_at), ...k.view(r) });
 const read = async (k, filter = q => q) => (await db.all(() => filter(db.from(k.table).select('*')).order(k.order, { ascending: k.ascending }).order('id'))).map(r => view(k, r));
 
 async function current() {
-  const now = iso(Date.now()), active = q => q.gt('expires_at', now);
-  const [events, alerts] = await Promise.all([read(KINDS.events, active), read(KINDS['road-alerts'], active)]);
-  return { events, alerts };
+  const now = iso(Date.now());
+  return { events: await read(KINDS.events, q => q.gt('expires_at', now)) };
 }
 const adminList = kind => read(KINDS[kind]);
 async function create(kind, b) {

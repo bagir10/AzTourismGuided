@@ -40,7 +40,7 @@
 | `js/tour-form.js` | Tur və təcrübə formu (admin və biznes) |
 | `js/data.js`, `js/data-susa.js` | Məkanlar (Xankəndi, Şuşa) |
 | `js/geo-data.js` | Məkanların koordinatları (OpenStreetMap) |
-| `js/google-auth.js` | Google ilə giriş (Supabase). Yeni index.html-ə hələ qoşulmayıb |
+| `js/google-auth.js` | Google ilə giriş (Supabase) |
 | `images/` | Logo və şəkillər |
 | `backend/` | Node.js + Supabase server (bax `backend/README.md`) |
 | `docs/` | `BACKEND-TAPSIRIQ.md`, `BACKEND-NELER-QALIB.md` (backend-in hazır və qalan işləri), layihə qeydləri |
@@ -149,7 +149,8 @@ Hər iş bitəndə `[ ]` yerinə `[x]` yazın.
 - [ ] Real istifadədə `js/store.js`, `js/demo-data.js` və demo hesabları silmək, admin parolunu koddan çıxarmaq
 
 ### Sonraya
-- [ ] Google, Apple, Facebook ilə giriş (OAuth)
+- [x] Google ilə giriş (OAuth)
+- [ ] Apple, Facebook ilə giriş
 - [ ] Mobil tətbiq üçün eyni API
 - [ ] Statistika: neçə rezerv, hansı məkanlar populyardır
 

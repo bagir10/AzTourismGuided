@@ -487,7 +487,13 @@ function closeAuthModal() {
   document.body.style.overflow = '';
 }
 function toggleAuthMode() { setAuthMode(authMode === 'register' ? 'login' : 'register'); }
-function socialAuth(p) { showEmailForm(authMode, fmt(T().auth_soon, { p: { google: 'Google', apple: 'Apple', facebook: 'Facebook' }[p] || p })); }
+async function socialAuth(p) {
+  if (p === 'google' && GoogleAuth.available()) {
+    try { return await GoogleAuth.start(); } // brauzer Google səhifəsinə keçir
+    catch (e) { console.error('Google girişi:', e); return showEmailForm(authMode, GoogleAuth.message(e)); }
+  }
+  showEmailForm(authMode, fmt(T().auth_soon, { p: { google: 'Google', apple: 'Apple', facebook: 'Facebook' }[p] || p }));
+}
 async function submitAuth() {
   const d = T(), err = msg => { document.getElementById('authError').innerText = msg; };
   const name = document.getElementById('authName').value.trim();
@@ -766,11 +772,15 @@ window.addEventListener('DOMContentLoaded', async () => {
   try { const ts = await API.publicTours(); allTours = ts.filter(t => t.kind !== 'experience'); allExps = ts.filter(t => t.kind === 'experience'); } catch (e) { allTours = []; allExps = []; }
   try { allCompanions = await API.publicCompanions(); } catch (e) { allCompanions = []; }
   try { allTransport = await API.publicTransport(); } catch (e) { allTransport = []; }
+  // Google-dan qayıdış: sevimlilər və profil yeni sessiya ilə yüklənsin deyə onlardan əvvəl
+  let googleErr = null;
+  try { await GoogleAuth.finish(); } catch (e) { console.error('Google girişi:', e); googleErr = e; }
   try { favs = await API.favorites(); } catch (e) { favs = []; }
   try { currentUser = await API.me(); isLoggedIn = !!currentUser; } catch (e) {}
   selectLanguage(currentLang);
   handlePaymentReturn();
-  maybeShowPopup();
+  if (googleErr) { openAuthModal('login'); showEmailForm('login', GoogleAuth.message(googleErr)); }
+  else maybeShowPopup();
   if (location.protocol !== 'file:' && offlineInfo()) registerSW();
   if (!navigator.onLine) document.body.classList.add('is-offline');
 });

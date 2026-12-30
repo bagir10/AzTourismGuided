@@ -53,16 +53,12 @@ Webhook: `POST /v1/payments/webhook`, başlıq `X-Signature` = gövdənin HMAC-S
 |---|---|
 | `GET /places`, `/places/:id`, `GET/POST /places/:id/reviews`, `DELETE /reviews/:id` | məkanlar, rəylər |
 | `POST /routes/plan {city,days,type}` | marşrut planlayıcı |
-| `GET /sos`, `POST /sos` | təcili əlaqələr, SOS qeydi (xilasetmə xidmətinə **getmir**) |
 | `POST /subscriptions`, `DELETE /subscriptions/:token` | abunəlik |
 | `POST /support/messages`, `GET/DELETE /admin/support` | söhbət jurnalı |
-| `GET/POST /buddies`, `GET /buddies/mine`, `PATCH/DELETE /buddies/:id` | yol yoldaşı elanları (siyahı açıqdır, əlaqə məlumatı göndərilmir) |
-| `POST /buddies/:id/requests`, `POST /buddies/requests/:id/accept\|decline`, `DELETE /buddies/requests/:id` | qoşulma müraciətləri; əlaqə yalnız qəbuldan sonra açılır |
-| `GET /admin/buddies`, `DELETE /admin/buddies/:id` | elanların moderasiyası |
-| `GET /today` | vaxtı keçməmiş tədbirlər və yol xəbərləri: `{events, alerts}` |
-| `GET/POST /admin/events`, `PUT/DELETE /admin/events/:id`, `DELETE /admin/events/expired` | tədbirlər; yol xəbərləri üçün eyni yollar `/admin/road-alerts` ilə |
+| `GET /today` | vaxtı keçməmiş tədbirlər: `{events}` |
+| `GET/POST /admin/events`, `PUT/DELETE /admin/events/:id`, `DELETE /admin/events/expired` | tədbirlər |
 | `GET /reviews/summary`, `GET /admin/reviews` | reytinqlər, admin rəy siyahısı |
-| `GET /admin/users`, `DELETE /admin/users/:id`, `POST /admin/users/:id/block`, `/admin/places`, `/admin/sos`, `/admin/subscriptions` | admin |
+| `GET /admin/users`, `DELETE /admin/users/:id`, `POST /admin/users/:id/block`, `/admin/places`, `/admin/subscriptions` | admin |
 
 ## Seed
 
@@ -83,6 +79,7 @@ Supabase → SQL Editor: əvvəl `supabase_schema.sql`, sonra `supabase_seed.sql
 Yol yoldaşı bölməsi üçün `supabase_migration_travel_buddy.sql` işlədin (sxemdən sonra; mövcud bazaya da təhlükəsiz əlavə olunur).
 "Bu gün" bölməsi üçün eyni qayda ilə `supabase_migration_today.sql` işlədin (`daily_events`, `road_alerts`).
 Xəbərlər, birgə səyahət, abunə, coin, bloq, pop-up və story üçün `supabase_migration_frontend_v2.sql` işlədin (əvvəlkilərdən sonra; təkrar işlətmək təhlükəsizdir). İşlədilənə qədər bu bölmələr boş görünür, yazma əməliyyatları isə `MIGRATION_REQUIRED` (503) qaytarır.
+Çinar Hotel üçün `supabase_seed_cinar_hotel.sql` işlədin (`supabase_seed.sql`-də yoxdur; təkrar işlətmək təhlükəsizdir).
 
 - RLS bütün cədvəllərdə açıqdır. `anon` açarı yalnız görünən məkanları, zonaları, aktiv turları, rəyləri (user_id-siz) və təhlükəsizlik mətnini oxuya bilər.
 - `service_role` açarı və baza parolu yalnız serverdə saxlanılmalıdır.
@@ -90,8 +87,8 @@ Xəbərlər, birgə səyahət, abunə, coin, bloq, pop-up və story üçün `sup
 
 ## Google ilə giriş
 
-1. `backend/.env`: `SUPABASE_PUBLISHABLE_KEY=sb_publishable_...` (Supabase → Project Settings → API Keys).
-2. Supabase → Authentication → URL Configuration: Site URL və Redirect URLs-ə saytın ünvanı (`http://localhost:3000/`).
+1. `js/config.js` (GitHub Pages) və `backend/.env` (server saytı özü paylayanda): `SUPABASE_PUBLISHABLE_KEY=sb_publishable_...` (Supabase → Project Settings → API Keys).
+2. Supabase → Authentication → URL Configuration: Site URL `https://bagir10.github.io/AzTourismGuided/`; Redirect URLs-ə saytın bütün ünvanları: `https://bagir10.github.io/AzTourismGuided/**`, `https://aztourismguide.onrender.com/**`, `http://localhost:3000/**`. Ünvan siyahıda yoxdursa, istifadəçi Google-dan sonra Site URL-ə atılır.
 3. Supabase → Authentication → Providers → Google aktiv; Google Cloud-da redirect URI `https://<layihə>.supabase.co/auth/v1/callback`.
 
 Brauzer Supabase tokenini `POST /v1/auth/oauth {accessToken}`-ə verir, server `users` ilə sinxronlaşdırıb adi sayt tokeni qaytarır.

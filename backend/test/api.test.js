@@ -91,8 +91,7 @@ test('biznes, tur, fərdi sorğu və təklif', async () => {
   assert.equal((await call('GET', '/v1/biz/bookings', undefined, biz.token)).data.length, 1);
 });
 
-test('açıq endpoint-lər, marşrut, AI, dəstək, SOS, abunə', async () => {
-  assert.equal((await call('GET', '/v1/zones')).data.length, 12);
+test('açıq endpoint-lər, marşrut, AI, dəstək, abunə', async () => {
   assert.ok((await call('GET', '/v1/businesses')).data.every(b => !b.email && !b.passHash));
   const plan = await call('POST', '/v1/routes/plan', { city: 'both', days: 3 });
   assert.equal(plan.data.plan.length, 3);
@@ -101,7 +100,6 @@ test('açıq endpoint-lər, marşrut, AI, dəstək, SOS, abunə', async () => {
   assert.deepEqual((await call('POST', '/v1/favorites/toggle', { key: 'tours|az-music' }, user)).data, ['tours|az-music']);
   const t = await call('POST', '/v1/support/tickets', { name: 'A', contact: 'a@a.az', message: 'kömək' }, user);
   assert.equal((await call('POST', `/v1/admin/support/tickets/${t.data.id}/reply`, { text: 'cavab' }, admin)).data.status, 'answered');
-  assert.equal((await call('POST', '/v1/sos', { lat: 39.7, lng: 46.7 })).data.emergency, '112');
   assert.equal((await call('POST', '/v1/subscriptions', { email: 's@s.az' })).status, 201);
 });
 
@@ -221,113 +219,47 @@ test('Google girişi: yeni hesab, təhlükəsiz birləşdirmə, rədd halları',
   assert.equal((await call('GET', '/js/google-auth.js')).status, 200);
 });
 
-test('yol yoldaşı: elan, müraciət, əlaqənin gizliliyi, moderasiya', async () => {
-  const reg = async (name, email) => (await call('POST', '/v1/auth/register', { name, email, password: 'secret1' })).data.token;
-  const [owner, guest, third] = [await reg('Aysel', 'aysel@t.az'), await reg('Murad', 'murad@t.az'), user]; // qeydiyyat limiti dolmasın deyə üçüncü hesab mövcuddur
-  assert.ok(owner && guest);
-  const post = { city: 'both', fromCity: 'Bakı', dateFrom: day(10), days: 3, people: 1, transport: 'car', budget: 'amount', budgetAmount: 250, note: 'Tarixi yerləri gəzirəm, 25.12.2026 - 28.12.2026 uyğundur', phone: '+994 50 111 22 33' };
-
-  assert.equal((await call('POST', '/v1/buddies', post)).status, 401);
-  assert.equal((await call('GET', '/v1/buddies/mine')).status, 401);
-  for (const bad of [{ dateFrom: day(-3) }, { days: 0 }, { people: 11 }, { city: 'baki' }, { budgetAmount: '' }, { note: '' }, { phone: 'abc' }])
-    assert.equal((await call('POST', '/v1/buddies', { ...post, ...bad }, owner)).status, 400, JSON.stringify(bad));
-  for (const note of ['zəng edin 050 123 45 67', 'yazın: a@b.az', '+994(50)123-45-67'])
-    assert.equal((await call('POST', '/v1/buddies', { ...post, note }, owner)).data.error.code, 'CONTACT_IN_TEXT', note);
-  const made = await call('POST', '/v1/buddies', post, owner);
-  assert.equal(made.status, 201);
-  const id = made.data.id;
-
-  // Açıq siyahıda əlaqə məlumatı və istifadəçi id-si yoxdur
-  const open = await call('GET', '/v1/buddies');
-  assert.equal(open.data.length, 1);
-  assert.doesNotMatch(JSON.stringify(open.data), /aysel@t\.az|111 22 33|user_id|userId|phone|email/);
-  assert.equal(open.data[0].author.name, 'Aysel');
-
-  const ask = (token, body = { message: 'Mən də gəlmək istəyirəm', phone: '+994 55 444 55 66' }) => call('POST', `/v1/buddies/${id}/requests`, body, token);
-  assert.equal((await ask()).status, 401);
-  assert.equal((await ask(owner)).data.error.code, 'OWN_POST');
-  assert.equal((await ask(guest, { message: 'nömrəm 0501234567' })).data.error.code, 'CONTACT_IN_TEXT');
-  const r1 = (await ask(guest)).data, r2 = (await ask(third)).data;
-  assert.equal((await ask(guest)).data.error.code, 'ALREADY');
-  assert.equal((await call('GET', '/v1/buddies', undefined, guest)).data[0].myRequest, 'pending');
-
-  // Qəbuldan əvvəl heç bir tərəf digərinin əlaqəsini görmür
-  const mine = async t => (await call('GET', '/v1/buddies/mine', undefined, t)).data;
-  assert.doesNotMatch(JSON.stringify(await mine(owner)), /murad@t\.az|444 55 66/);
-  assert.doesNotMatch(JSON.stringify(await mine(guest)), /aysel@t\.az|111 22 33/);
-  // Başqası cavab verə, elanı dəyişə və silə bilməz
-  assert.equal((await call('POST', `/v1/buddies/requests/${r1.id}/accept`, undefined, guest)).status, 404);
-  assert.equal((await call('PATCH', '/v1/buddies/' + id, { status: 'closed' }, guest)).status, 404);
-  assert.equal((await call('DELETE', '/v1/buddies/' + id, undefined, guest)).status, 404);
-  assert.equal((await call('DELETE', '/v1/buddies/requests/' + r1.id, undefined, third)).status, 404);
-
-  assert.equal((await call('POST', `/v1/buddies/requests/${r1.id}/accept`, undefined, owner)).data.contact.email, 'murad@t.az');
-  assert.deepEqual((await mine(guest)).requests[0].contact, { name: 'Aysel', email: 'aysel@t.az', phone: '+994 50 111 22 33' });
-  assert.equal((await mine(third)).requests[0].contact, null);
-  assert.equal((await call('POST', `/v1/buddies/requests/${r1.id}/decline`, undefined, owner)).data.error.code, 'NOT_PENDING');
-  assert.equal((await call('POST', `/v1/buddies/requests/${r2.id}/accept`, undefined, owner)).data.error.code, 'FULL');
-  assert.equal((await call('POST', `/v1/buddies/requests/${r2.id}/decline`, undefined, owner)).data.status, 'declined');
-  assert.equal((await call('DELETE', '/v1/buddies/requests/' + r2.id, undefined, third)).status, 404);
-
-  // Bağlı elan siyahıdan çıxır, yenidən açmaq olur
-  await call('PATCH', '/v1/buddies/' + id, { status: 'closed' }, owner);
-  assert.equal((await call('GET', '/v1/buddies')).data.length, 0);
-  assert.equal((await call('PATCH', '/v1/buddies/' + id, { status: 'open' }, owner)).data.status, 'open');
-  // Bloklanmış müəllifin elanı görünmür
-  await call('POST', '/v1/admin/users/aysel@t.az/block', { blocked: true }, admin);
-  assert.equal((await call('GET', '/v1/buddies')).data.length, 0);
-  await call('POST', '/v1/admin/users/aysel@t.az/block', { blocked: false }, admin);
-
-  assert.equal((await call('GET', '/v1/admin/buddies', undefined, guest)).status, 403);
-  assert.equal((await call('DELETE', '/v1/admin/buddies/' + id, undefined, guest)).status, 403);
-  const adm = (await call('GET', '/v1/admin/buddies', undefined, admin)).data[0];
-  assert.equal(adm.author.email, 'aysel@t.az');
-  assert.equal(adm.requestCount, 2);
-  assert.equal((await call('DELETE', '/v1/admin/buddies/' + id, undefined, admin)).status, 200);
-  assert.deepEqual((await mine(guest)).requests, []);
-
-  // Hesab silinəndə elanı da silinir; anon açarı cədvəlləri oxuya bilmir
-  await call('POST', '/v1/buddies', post, third);
-  assert.equal((await call('DELETE', '/v1/auth/me', undefined, third)).status, 200);
-  assert.equal((await call('GET', '/v1/buddies')).data.length, 0);
-  await fake.pg.exec('set role anon');
-  await assert.rejects(fake.pg.query('select * from public.buddy_posts'), /permission denied/);
-  await fake.pg.exec('reset role');
+test('köhnə marşrutlar silinib: zones, sos, buddies, road-alerts', async () => {
+  for (const p of ['/zones', '/sos', '/buddies', '/buddies/mine', '/admin/zones', '/admin/sos', '/admin/buddies', '/admin/road-alerts'])
+    assert.equal((await call('GET', '/v1' + p, undefined, admin)).status, 404, p);
 });
 
-test('bu gün: tədbirlər, yol xəbərləri, vaxtı keçənlər, iş saatı', async () => {
+test('supabase_seed_cinar_hotel.sql: əlavə edir, təkrar işlədiləndə heç nəyi dəyişmir', async () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase_seed_cinar_hotel.sql'), 'utf8');
+  const find = async () => (await call('GET', '/v1/places')).data.hotels_xankendi.filter(x => x.id === 'cinar-hotel');
+  await fake.pg.exec(sql);
+  assert.equal((await find())[0].name.AZ, 'Çinar Hotel');
+  await call('PUT', '/v1/admin/places/cinar-hotel?cat=hotels_xankendi', { phones: ['+994501112233'] }, admin);
+  await fake.pg.exec(sql);
+  assert.deepEqual((await find()).map(x => x.phones), [['+994501112233']]);
+});
+
+test('bu gün: tədbirlər, vaxtı keçənlər, iş saatı', async () => {
   const at = h => new Date(Date.now() + h * 3600e3).toISOString();
   const ev = { city: 'susa', type: 'concert', title: { AZ: 'Muğam', ENG: 'Mugham' }, startsAt: at(1), expiresAt: at(3), venue: 'Meydan', price: 0, source: 'Rəsmi elan' };
-  const ra = { city: 'both', type: 'closed', title: { AZ: 'Yol bağlıdır' }, desc: { AZ: 'Təmir' }, expiresAt: at(5), source: 'DYP' };
   // Adi istifadəçi sessiyası birbaşa yaradılır (qeydiyyat limiti əvvəlki testlərdə dolur)
-  const guest = await require('../src/auth').createSession('user', (await db.one(db.from('users').select('id').eq('email', 'murad@t.az'))).id);
+  const guest = (await makeUser('Qonaq')).token;
   const post = (kind, b, t = admin) => call('POST', '/v1/admin/' + kind, b, t);
   assert.equal((await post('events', ev, null)).status, 401);
   assert.equal((await post('events', ev, guest)).status, 403);
   for (const bad of [{ title: { ENG: 'x' } }, { source: '' }, { type: 'ice' }, { city: 'baki' }, { expiresAt: at(0.5) }, { startsAt: '2026-12-24T18:00' }, { price: -1 }])
     assert.equal((await post('events', { ...ev, ...bad })).status, 400, JSON.stringify(bad));
-  assert.equal((await post('road-alerts', { ...ra, type: 'concert' })).status, 400);
-  assert.equal((await post('road-alerts', { ...ra, expiresAt: undefined })).status, 400);
 
-  const e1 = (await post('events', ev)).data, r1 = await post('road-alerts', ra);
-  assert.equal(r1.status, 201);
+  const e1 = (await post('events', ev)).data;
   assert.deepEqual([e1.price, e1.startsAt, e1.venue], [0, ev.startsAt, 'Meydan']);
   await post('events', { ...ev, startsAt: at(-5), expiresAt: at(-1), price: null });
-  await post('road-alerts', { ...ra, expiresAt: at(-1) });
   // Sayta yalnız vaxtı keçməmişlər gedir, mənbə və yenilənmə vaxtı ilə
   const pub = (await call('GET', '/v1/today')).data;
-  assert.deepEqual([pub.events.map(x => x.id), pub.alerts.map(x => x.id)], [[e1.id], [r1.data.id]]);
-  assert.ok(pub.events[0].source && Date.parse(pub.events[0].updatedAt) && pub.alerts[0].source && Date.parse(pub.alerts[0].updatedAt));
+  assert.deepEqual(pub.events.map(x => x.id), [e1.id]);
+  assert.ok(pub.events[0].source && Date.parse(pub.events[0].updatedAt));
   assert.equal((await call('GET', '/v1/admin/events', undefined, admin)).data.length, 2);
 
   const changed = await call('PUT', '/v1/admin/events/' + e1.id, { ...ev, title: { AZ: 'Yeni ad' }, price: 12.5 }, admin);
   assert.deepEqual([changed.data.title.AZ, changed.data.price, changed.data.createdAt], ['Yeni ad', 12.5, e1.createdAt]);
   assert.equal((await call('PUT', '/v1/admin/events/yoxdur', ev, admin)).status, 404);
   assert.equal((await call('DELETE', '/v1/admin/events/expired', undefined, guest)).status, 403);
-  for (const kind of ['events', 'road-alerts']) {
-    assert.equal((await call('DELETE', `/v1/admin/${kind}/expired`, undefined, admin)).data.deleted, 1);
-    assert.equal((await call('GET', '/v1/admin/' + kind, undefined, admin)).data.length, 1);
-  }
+  assert.equal((await call('DELETE', '/v1/admin/events/expired', undefined, admin)).data.deleted, 1);
+  assert.equal((await call('GET', '/v1/admin/events', undefined, admin)).data.length, 1);
   await call('DELETE', '/v1/admin/events/' + e1.id, undefined, admin);
   assert.deepEqual((await call('GET', '/v1/today')).data.events, []);
   await fake.pg.exec('set role anon');
@@ -390,7 +322,7 @@ test('kep tələbələr, nəqliyyat və ana səhifə endpoint-ləri', async () =
   assert.doesNotMatch(JSON.stringify(bizObject({ ...row('student'), data: { name: 'X', ticketFile: 'bilet.jpg' } })), /bilet\.jpg/);
 
   // Karuselə yalnız 4–5 ulduzlu və kifayət qədər uzun rəylər düşür
-  const u = (await db.one(db.from('users').select('id').eq('email', 'murad@t.az'))).id;
+  const u = (await makeUser('Murad')).id;
   const rev = (id, rating, text) => ({ id, cat_key: 'parks_susa', place_id: 'susa-cidir-duzu', user_id: u, name: 'Murad', rating, text, created: 1 });
   await db.run(db.from('reviews').insert([rev('tm1', 5, 'Mənzərə çox gözəldir, mütləq gedin'), rev('tm2', 5, 'Əla'), rev('tm3', 2, 'Çox uzun, amma narazı bir rəydir')]));
   assert.deepEqual((await call('GET', '/v1/testimonials')).data, [{ id: 'tm1', key: 'parks_susa|susa-cidir-duzu', name: 'Murad', rating: 5, text: 'Mənzərə çox gözəldir, mütləq gedin', date: 1 }]);

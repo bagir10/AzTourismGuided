@@ -70,7 +70,7 @@ function distM(a, b) { const R = 6371000, r = x => x * Math.PI / 180; const dLa 
 
 // ---- OFFLINE PAKET (service worker + Cache API) ----
 // Sayt faylları, məkan şəkilləri, marşrut və səsli bələdçi yüklənir. Google xəritəsi offline işləmir.
-const CORE_FILES = ['index.html', 'css/style.css', 'js/data.js', 'js/data-susa.js', 'js/geo-data.js', 'js/store.js', 'js/demo-data.js', 'js/api.js', 'js/config.js', 'js/i18n.js', 'js/app.js',
+const CORE_FILES = ['index.html', 'css/style.css', 'js/data.js', 'js/data-susa.js', 'js/geo-data.js', 'js/store.js', 'js/demo-data.js', 'js/api.js', 'js/config.js', 'js/google-auth.js', 'js/i18n.js', 'js/app.js',
   'js/booking.js', 'js/features.js', 'js/map.js', 'js/today.js', 'js/audio.js', 'js/stories.js', 'js/community.js', 'js/rewards.js', 'js/home.js', 'js/content.js', 'js/regions.js', 'images/logo.png'];
 let swReg = null;
 async function registerSW() {

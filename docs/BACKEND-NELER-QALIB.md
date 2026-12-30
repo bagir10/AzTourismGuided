@@ -50,7 +50,7 @@ Bağır `js/api.js`-in istifadə etdiyi bütün endpoint-ləri yazıb (Express +
 - [ ] Bildirişlər istifadəçinin dilində (AZ / EN / RU)
 
 ### 4. Data
-- [ ] **Çinar Hotel** (Xankəndi) bazaya əlavə edilməlidir. Seed yalnız boş bazaya yazır, ona görə admin paneldən və ya SQL ilə əlavə edin (məlumat `js/data.js`-də, id `cinar-hotel`)
+- [x] **Çinar Hotel** (Xankəndi) bazaya əlavə olunub (`backend/supabase_seed_cinar_hotel.sql`). Şəkilləri (`images/cinar-hotel-1..3.jpg`) hələ repoda yoxdur
 - [ ] Məkanların koordinatları: 180 məkandan yalnız 43-nün (`js/geo-data.js`) koordinatı var. Qalanlarına `lat`, `lng` lazımdır (xəritə və GPS check-in üçün)
 - [ ] Digər rayonlar üçün məkanlar: `places` cədvəlinə `district` sahəsi (`quba`, `shaki` ...) və `GET /places?district=`. Rayon kartlarının şəkilləri hazırdır: `images/regions/`
 - [ ] Səsli bələdçi mətnləri: `stories` cədvəli və admin redaktoru, mətnlər tarixçi tərəfindən yoxlanmalıdır (`verifiedBy`, `verifiedAt`)
@@ -60,14 +60,15 @@ Bağır `js/api.js`-in istifadə etdiyi bütün endpoint-ləri yazıb (Express +
 - [ ] `sitemap.xml` və `robots.txt`
 
 ### 6. Google ilə giriş
-- [ ] `js/google-auth.js` faylda var, amma yeni `index.html`-ə qoşulmayıb. Giriş pəncərəsinə "Google ilə daxil ol" düyməsi əlavə edib backend-in `oauthLogin`-i ilə birləşdirmək
+- [x] Giriş pəncərəsindəki "Google ilə daxil ol" düyməsi `js/google-auth.js` və `POST /auth/oauth` ilə birləşdirilib
+- [ ] Supabase → Authentication → URL Configuration: canlı saytın ünvanlarını Redirect URLs-ə əlavə etmək (bax `backend/README.md`)
 
 ### 7. Köhnə hissələri təmizləmək (istəyə görə)
-Frontend-dən çıxarılıb, backend-də hələ qalır:
-- [ ] `/zones` (təhlükəsizlik bölməsi çıxarılıb)
-- [ ] `/sos`
-- [ ] `/buddies` (yerini `/group-trips` tutub)
-- [ ] `/admin/road-alerts` (yol xəbərləri çıxarılıb)
+Marşrutlar backend-dən silinib. Cədvəllər (`zones`, `sos_reports`, `buddy_*`, `road_alerts`) bazada qalır:
+- [x] `/zones` (təhlükəsizlik bölməsi çıxarılıb)
+- [x] `/sos`
+- [x] `/buddies` (yerini `/group-trips` tutub)
+- [x] `/admin/road-alerts` (yol xəbərləri çıxarılıb)
 
 ### 8. Komanda qərarları
 - [ ] Plus paketinə nə daxil olacaq
