@@ -69,8 +69,10 @@ async function renderBlogPost(slug) {
 async function renderBlogTeaser() {
   const sec = document.getElementById('blogTeaserSec'); if (!sec) return;
   const posts = await loadBlog(true);
-  sec.style.display = posts.length ? '' : 'none';
-  document.getElementById('blogTeaser').innerHTML = posts.slice(0, 3).map(blogCard).join('');
+  // Ana səhifədə bloq həmişə görünür; məqalə yoxdursa qısa bildiriş
+  sec.style.display = '';
+  document.getElementById('blogTeaser').innerHTML = posts.length ? posts.slice(0, 3).map(blogCard).join('')
+    : `<div class="empty-box" style="grid-column:1/-1"><i class="fa-solid fa-pen-nib"></i> ${esc(T().blog_none)}</div>`;
 }
 // SEO: səhifə başlığı, təsvir, sosial şəbəkə kartı və strukturlaşdırılmış data
 const SEO_DEFAULT = { title: document.title, desc: (document.querySelector('meta[name="description"]') || {}).content || '' };

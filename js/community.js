@@ -41,7 +41,7 @@ function renderCompanions() {
         <a class="btn btn-ghost btn-sm" style="margin-top:12px" href="biznes.html#register-student">${esc(d.comp_join)}</a></div>
     </div>
     <h2 class="section-title">${esc(d.cap_how_t)}</h2>
-    <div class="rw-how" style="margin-bottom:34px">${[['fa-shirt', d.cap_s1_t, d.cap_s1_d], ['fa-person-walking', d.cap_s2_t, d.cap_s2_d], ['fa-hat-cowboy-side', d.cap_s3_t, d.cap_s3_d], ['fa-hand-holding-heart', d.cap_s4_t, d.cap_s4_d]]
+    <div class="rw-how rw-how-3" style="margin-bottom:34px">${[['fa-shirt', d.cap_s1_t, d.cap_s1_d], ['fa-person-walking', d.cap_s2_t, d.cap_s2_d], ['fa-hand-holding-heart', d.cap_tip_t, d.cap_tip_d]]
       .map(([i, t, s], n) => `<div class="rw-step"><span>${n + 1}</span><i class="fa-solid ${i}"></i><b>${esc(t)}</b><p>${esc(s)}</p></div>`).join('')}</div>
     <div class="sec-head"><h2>${esc(d.comp_list)}</h2><span class="chip on" style="cursor:default"><i class="fa-solid fa-hat-cowboy-side"></i> ${esc(d.cap_tip_short)}</span></div>
     <div class="card-grid three">${grid}</div>`;

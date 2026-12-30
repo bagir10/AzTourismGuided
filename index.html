@@ -22,18 +22,18 @@
       <a class="brand" href="#/"><img src="images/logo.png" alt="">AzTourism <span>Guide</span></a>
       <nav class="nav" id="mainNav">
         <a href="#/" data-nav="home" data-i18n="nav_home">Ana Səhifə</a>
-        <a href="#/today/susa" data-nav="today" data-i18n="nav_today">Bu gün</a>
         <a href="#/explore" data-nav="explore" data-i18n="nav_explore">Kəşf Et</a>
         <a href="#/tours" data-nav="tours" data-i18n="nav_tours">Tur paketlər</a>
-        <a href="#/experiences" data-nav="exp" data-i18n="nav_exp">Təcrübələr</a>
-        <a href="#/custom" data-nav="custom" data-i18n="nav_custom">Fərdi səyahət</a>
         <a href="#/regions" data-nav="regions" data-i18n="nav_regions">Bölgələr</a>
         <a href="#/map" data-nav="map" data-i18n="nav_map">Xəritə</a>
+        <a href="#/blog" data-nav="blog" data-i18n="nav_blog">Bloq</a>
         <div class="more-dd"><a data-nav="more" onclick="toggleMore(event)"><span data-i18n="nav_more">Daha çox</span> <i class="fa-solid fa-chevron-down" style="font-size:10px"></i></a>
           <div class="more-menu" id="moreMenu">
+            <a href="#/today/susa"><i class="fa-solid fa-cloud-sun"></i> <span data-i18n="nav_today">Bu gün</span></a>
+            <a href="#/experiences"><i class="fa-solid fa-hands-holding"></i> <span data-i18n="nav_exp">Təcrübələr</span></a>
+            <a href="#/custom"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="nav_custom">Fərdi səyahət</span></a>
             <a href="#/transport"><i class="fa-solid fa-van-shuttle"></i> <span data-i18n="nav_transport">Nəqliyyat</span></a>
             <a href="#/companions"><i class="fa-solid fa-hat-cowboy-side"></i> <span data-i18n="nav_comp">Kep tələbələr</span></a>
-            <a href="#/blog"><i class="fa-solid fa-pen-nib"></i> <span data-i18n="nav_blog">Bloq</span></a>
             <a href="#/together"><i class="fa-solid fa-people-group"></i> <span data-i18n="nav_together">Birgə səyahət</span></a>
             <a href="#/plans"><i class="fa-solid fa-crown"></i> <span data-i18n="nav_plans">Abunə paketləri</span></a>
             <a href="#/rewards"><i class="fa-solid fa-coins"></i> <span data-i18n="nav_rewards">Coin və kolleksiya</span></a>
@@ -89,7 +89,7 @@
         <div class="hero-bg" id="heroBg"></div>
         <div class="wrap hero-in" id="heroContent">
           <span class="hero-kicker"><i class="fa-solid fa-location-dot"></i> <span data-i18n="hero_kicker">Qarabağın incisi: Şuşa və Xankəndi</span></span>
-          <h1 data-i18n="hero_title">Qarabağı kəşf etməyin ən rahat yolu</h1>
+          <h1 data-i18n="hero_title">Azərbaycanı kəşf etməyin ən etibarlı yolu</h1>
           <p class="lead" data-i18n="hero_desc">Turlar, qonaq evləri, otellər, restoranlar və tarixi məkanlar: hamısı bir platformada.</p>
           <div class="search-card">
             <div class="sc-tabs" id="scTabs"></div>
@@ -112,10 +112,10 @@
         </div>
       </section>
 
-      <section class="sec" style="padding-top:0">
+      <section class="sec" id="blogTeaserSec" style="padding-top:0">
         <div class="wrap">
-          <div class="sec-head"><div><h2 data-i18n="home_exp_t">Mini-təcrübələr</h2><p data-i18n="home_exp_d"></p></div><a class="more" href="#/experiences" data-i18n="see_all">Hamısına bax →</a></div>
-          <div class="card-grid" id="homeExps"></div>
+          <div class="sec-head"><div><div class="eyebrow" data-i18n="nav_blog">Bloq</div><h2 data-i18n="blog_home_t">Bölgədən yeniliklər</h2></div><a class="more" href="#/blog" data-i18n="see_all">Hamısına bax →</a></div>
+          <div class="blog-grid" id="blogTeaser"></div>
         </div>
       </section>
 
@@ -169,10 +169,10 @@
         </div>
       </section>
 
-      <section class="sec" id="blogTeaserSec" style="display:none">
+      <section class="sec">
         <div class="wrap">
-          <div class="sec-head"><div><div class="eyebrow" data-i18n="nav_blog">Bloq</div><h2 data-i18n="blog_home_t">Bölgədən yeniliklər</h2></div><a class="more" href="#/blog" data-i18n="see_all">Hamısına bax →</a></div>
-          <div class="blog-grid" id="blogTeaser"></div>
+          <div class="sec-head"><div><h2 data-i18n="home_exp_t">Mini-təcrübələr</h2><p data-i18n="home_exp_d"></p></div><a class="more" href="#/experiences" data-i18n="see_all">Hamısına bax →</a></div>
+          <div class="card-grid" id="homeExps"></div>
         </div>
       </section>
 
@@ -288,16 +288,17 @@
 
     <!-- ================= XƏRİTƏ ================= -->
     <div id="p_map" class="page">
-      <div class="map-layout">
-        <div class="map-list">
-          <div class="map-list-head">
-            <div class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="mapSearch" autocomplete="off" oninput="renderMapList()"></div>
-            <div class="chips" id="mapChips"></div>
-          </div>
-          <div id="mapItems"></div>
+      <div class="map-top"><div class="wrap">
+        <div class="map-top-row">
+          <div class="map-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="mapSearch" autocomplete="off" oninput="renderMapList()"></div>
+          <div class="map-tools" id="mapTools"></div>
         </div>
-        <div class="map-view"><div id="lmap"></div><div class="map-tools" id="mapTools"></div>
-          <div class="map-card" id="mapCard"></div></div>
+        <div class="map-chips" id="mapChips"></div>
+      </div></div>
+      <div class="map-view"><div id="lmap"></div><div class="map-card" id="mapCard"></div></div>
+      <div class="wrap map-places">
+        <div class="sec-head" style="margin:28px 0 18px"><h2 id="mapCount"></h2></div>
+        <div class="map-grid" id="mapItems"></div>
       </div>
     </div>
 

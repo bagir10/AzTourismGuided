@@ -205,12 +205,12 @@ function router() {
     case 'place': showPage('p_detail', 'explore'); renderDetail(parts[1], parts[2]); break;
     case 'tours': showPage('p_tours', 'tours'); renderTours(q); break;
     case 'tour': showPage('p_tour', 'tours'); renderTourDetail(parts[1]); break;
-    case 'custom': showPage('p_custom', 'custom'); renderCustom(q); break;
+    case 'custom': showPage('p_custom', 'more'); renderCustom(q); break;
     case 'map': showPage('p_map', 'map'); renderMap(q); break;
-    case 'today': showPage('p_today', 'today'); renderToday(parts[1]); break;
+    case 'today': showPage('p_today', 'more'); renderToday(parts[1]); break;
     case 'companions': showPage('p_companions', 'more'); renderCompanions(); break;
     case 'transport': showPage('p_transport', 'more'); renderTransport(q); break;
-    case 'blog': if (parts[1]) { showPage('p_blogpost', 'more'); renderBlogPost(decodeURIComponent(parts[1])); } else { showPage('p_blog', 'more'); renderBlog(); } break;
+    case 'blog': if (parts[1]) { showPage('p_blogpost', 'blog'); renderBlogPost(decodeURIComponent(parts[1])); } else { showPage('p_blog', 'blog'); renderBlog(); } break;
     case 'regions': showPage('p_regions', 'regions'); renderRegionsPage(); break;
     case 'region': showPage('p_region', 'regions'); renderRegion(parts[1]); break;
     case 'district': showPage('p_district', 'regions'); renderDistrict(parts[1]); break;
@@ -218,7 +218,7 @@ function router() {
     case 'plans': showPage('p_plans', 'more'); renderPlans(); break;
     case 'rewards': showPage('p_rewards', 'more'); renderRewards(); break;
     case 'checkin': showPage('p_rewards', 'more'); renderRewards(); if (parts[1] && parts[2]) openQrCheckin(parts[1], parts[2]); break;
-    case 'experiences': showPage('p_experiences', 'exp'); renderExperiences(); break;
+    case 'experiences': showPage('p_experiences', 'more'); renderExperiences(); break;
     case 'experience': showPage('p_exp', 'exp'); renderExpDetail(parts[1]); break;
     case 'account': showPage('p_account', 'account'); accTab = parts[1] || 'overview'; renderAccount(); break;
     case 'book': if (!bk) { location.replace('#/'); return; } showPage('p_book', ''); renderBooking(); break;

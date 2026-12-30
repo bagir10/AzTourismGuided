@@ -35,8 +35,14 @@ function renderMapList() {
   const chips = [['all', d.all_places, 'fa-layer-group']].concat(CAT_TYPES.map(c => [c.k, d[c.t], c.icon]));
   document.getElementById('mapChips').innerHTML = chips.map(([k, t, i]) => `<button class="chip ${mapCat === k ? 'on' : ''}" onclick="mapCat='${k}'; renderMapList()"><i class="fa-solid ${i}"></i> ${esc(t)}</button>`).join('');
   const q = document.getElementById('mapSearch').value.trim().toLocaleLowerCase('az');
-  const html = allPlaceRows(mapCat, q).slice(0, 300).map(([c, it]) => `<div class="map-item ${mapSel && mapSel.catKey === c && mapSel.id === it.id ? 'on' : ''}" onclick="mapShow('${c}','${it.id}')"><img src="${esc(itemImg(it))}" alt="" loading="lazy" onerror="imgFallback(this,'${c}','${it.id}')"><div><b>${esc(L(it.name))}</b><small>${esc(routeTypeLabel(c))} · ${esc(cityName(c.split('_')[1]))}</small></div></div>`).join('');
-  document.getElementById('mapItems').innerHTML = html || `<p class="muted" style="padding:18px">${esc(d.search_empty)}</p>`;
+  const rows = allPlaceRows(mapCat, q);
+  // Böyük məkan kartları: klik → yuxarıdakı xəritədə göstər
+  const html = rows.slice(0, 300).map(([c, it]) => `<div class="map-tile ${mapSel && mapSel.catKey === c && mapSel.id === it.id ? 'on' : ''}" onclick="mapShow('${c}','${it.id}')">
+      <div class="mt-img"><img src="${esc(itemImg(it))}" alt="" loading="lazy" onerror="imgFallback(this,'${c}','${it.id}')"><span class="mt-pin"><i class="fa-solid fa-location-dot"></i> ${esc(d.map_show)}</span></div>
+      <div class="mt-txt"><b>${esc(L(it.name))}</b><small>${esc(routeTypeLabel(c))}</small>
+        <a class="more" href="#/place/${c}/${it.id}" onclick="event.stopPropagation()">${esc(d.a_open)}</a></div></div>`).join('');
+  document.getElementById('mapCount').innerText = fmt(d.map_count, { n: rows.length });
+  document.getElementById('mapItems').innerHTML = html || `<div class="empty-box" style="grid-column:1/-1">${esc(d.search_empty)}</div>`;
 }
 function mapShow(catKey, id, noList) {
   const d = T(), it = getEntity(catKey, id); if (!it) return;
@@ -48,7 +54,7 @@ function mapShow(catKey, id, noList) {
     <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><a class="btn btn-primary btn-sm" href="#/place/${catKey}/${id}">${esc(d.a_open)}</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${mapLink(placeQuery(catKey, it), p && p.lat, p && p.lng)}"><i class="fa-solid fa-diamond-turn-right"></i> ${esc(d.map_route)}</a></div></div>
     <button class="back-btn" style="align-self:flex-start" onclick="this.parentNode.classList.remove('show')">✕</button>`;
   card.classList.add('show');
-  if (window.innerWidth < 860) document.querySelector('.map-view').scrollIntoView({ behavior: 'smooth' });
+  if (!noList) { const v = document.querySelector('.map-view'), y = v.getBoundingClientRect().top + window.scrollY - (document.querySelector('.hdr') || { offsetHeight: 0 }).offsetHeight - 10; window.scrollTo({ top: y, behavior: 'smooth' }); }
   if (!noList) renderMapList();
 }
 

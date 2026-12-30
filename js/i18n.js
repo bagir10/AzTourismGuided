@@ -774,7 +774,7 @@ const translations = {
 
 Object.assign(translations.AZ, {
   nav_tours: "Tur paketlər", nav_custom: "Fərdi səyahət", nav_map: "Xəritə", nav_safety: "Təhlükəsizlik", nav_account: "Kabinet",
-  hero_kicker: "Qarabağın incisi: Şuşa və Xankəndi", hero_title: "Qarabağı kəşf etməyin ən rahat yolu", hero_desc: "Turlar, qonaq evləri, otellər, restoranlar və tarixi məkanlar: hamısı bir platformada.",
+  hero_kicker: "Qarabağın incisi: Şuşa və Xankəndi", hero_title: "Azərbaycanı kəşf etməyin ən etibarlı yolu", hero_desc: "Turlar, qonaq evləri, otellər, restoranlar və tarixi məkanlar: hamısı bir platformada.",
   sc_tours: "Turlar", sc_places: "Məkanlar", sc_custom: "Fərdi səyahət", sc_city: "Hansı şəhərə", sc_from: "Hansı tarixdən", sc_to: "Hansı tarixə", sc_people: "Neçə nəfər", sc_search: "Axtar", sc_what: "Nə axtarırsınız?", sc_any: "Hamısı",
   sc_custom_note: "İstəyinizi yazın, 3 tur şirkəti sizə qiymət təklifi göndərsin.", sc_custom_btn: "Təklif al",
   cat_guesthouses: "Qonaq evləri", all_places: "Bütün məkanlar", city_all: "Hamısı", results: "{n} nəticə", show_more: "Daha çox göstər", sort_lbl: "Sıralama",
@@ -824,7 +824,7 @@ Object.assign(translations.AZ, {
 });
 Object.assign(translations.ENG, {
   nav_tours: "Tour packages", nav_custom: "Custom trip", nav_map: "Map", nav_safety: "Safety", nav_account: "My account",
-  hero_kicker: "The pearl of Karabakh: Shusha and Khankendi", hero_title: "The easiest way to discover Karabakh", hero_desc: "Tours, guesthouses, hotels, restaurants and historic sites — all on one platform.",
+  hero_kicker: "The pearl of Karabakh: Shusha and Khankendi", hero_title: "The most reliable way to discover Azerbaijan", hero_desc: "Tours, guesthouses, hotels, restaurants and historic sites — all on one platform.",
   sc_tours: "Tours", sc_places: "Places", sc_custom: "Custom trip", sc_city: "Which city", sc_from: "From", sc_to: "To", sc_people: "People", sc_search: "Search", sc_what: "What are you looking for?", sc_any: "All",
   sc_custom_note: "Describe your wishes and 3 tour companies will send you price offers.", sc_custom_btn: "Get offers",
   cat_guesthouses: "Guesthouses", all_places: "All places", city_all: "All", results: "{n} results", show_more: "Show more", sort_lbl: "Sort",
@@ -874,7 +874,7 @@ Object.assign(translations.ENG, {
 });
 Object.assign(translations.RU, {
   nav_tours: "Турпакеты", nav_custom: "Свой тур", nav_map: "Карта", nav_safety: "Безопасность", nav_account: "Кабинет",
-  hero_kicker: "Жемчужина Карабаха: Шуша и Ханкенди", hero_title: "Самый удобный способ открыть Карабах", hero_desc: "Туры, гостевые дома, отели, рестораны и исторические места — всё на одной платформе.",
+  hero_kicker: "Жемчужина Карабаха: Шуша и Ханкенди", hero_title: "Самый надёжный способ открыть Азербайджан", hero_desc: "Туры, гостевые дома, отели, рестораны и исторические места — всё на одной платформе.",
   sc_tours: "Туры", sc_places: "Места", sc_custom: "Свой тур", sc_city: "Какой город", sc_from: "С какого числа", sc_to: "По какое", sc_people: "Человек", sc_search: "Искать", sc_what: "Что ищете?", sc_any: "Все",
   sc_custom_note: "Опишите пожелания, и 3 турфирмы пришлют ценовые предложения.", sc_custom_btn: "Получить предложения",
   cat_guesthouses: "Гостевые дома", all_places: "Все места", city_all: "Все", results: "{n} результатов", show_more: "Показать ещё", sort_lbl: "Сортировка",
@@ -1292,3 +1292,11 @@ Object.assign(translations.RU, {
   map_route: 'Маршрут', rn_map_d: 'Места на карте',
   off_i4: 'Турпакеты', off_tiles_no: 'Google Карты не работают офлайн. Скачиваются фото, описания, маршрут и аудиоистории.'
 });
+
+// ---- Düzəlişlər 2: kep tələbə 3-cü addım ----
+Object.assign(translations.AZ, { cap_tip_t: 'Bəxşiş', cap_tip_d: 'Xidmətdən razı qaldıqda tələbələrə könüllü olaraq bəxşiş (çaypulu) verə bilərsiniz.' });
+Object.assign(translations.ENG, { cap_tip_t: 'Tip', cap_tip_d: 'If you are happy with the service, you can give the student a voluntary tip.' });
+Object.assign(translations.RU, { cap_tip_t: 'Чаевые', cap_tip_d: 'Если вам понравилось, вы можете по желанию оставить студенту чаевые.' });
+Object.assign(translations.AZ, { map_show: 'Xəritədə göstər', map_count: '{n} məkan' });
+Object.assign(translations.ENG, { map_show: 'Show on map', map_count: '{n} places' });
+Object.assign(translations.RU, { map_show: 'Показать на карте', map_count: '{n} мест' });

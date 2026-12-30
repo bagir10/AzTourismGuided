@@ -670,6 +670,31 @@ const categoryData = {
   ],
   "hotels_xankendi": [
     {
+      "id": "cinar-hotel",
+      "img": "images/cinar-hotel-1.jpg",
+      "gallery": [
+        "images/cinar-hotel-1.jpg",
+        "images/cinar-hotel-2.jpg",
+        "images/cinar-hotel-3.jpg"
+      ],
+      "name": {
+        "AZ": "Çinar Hotel",
+        "ENG": "Chinar Hotel",
+        "RU": "Отель Чинар"
+      },
+      "short": {
+        "AZ": "Xankəndinin mərkəzində 3 ulduzlu otel, səhər yeməyi daxil.",
+        "ENG": "3-star hotel in central Khankendi, breakfast included.",
+        "RU": "3-звёздочный отель в центре Ханкенди, завтрак включён."
+      },
+      "desc": {
+        "AZ": "Çinar Hotel Xankəndinin mərkəzinə yaxın yerləşən 3 ulduzlu oteldir. Oteldə 40 otaq, restoran və lounge bar var. Səhər yeməyi (açıq bufet) qiymətə daxildir. Qəbul 24 saat işləyir, pulsuz Wi-Fi var, otel tamamilə siqaretsizdir.",
+        "ENG": "Chinar Hotel is a 3-star hotel close to the centre of Khankendi. It has 40 rooms, a restaurant and a lounge bar. A buffet breakfast is included. The reception is open 24 hours, Wi-Fi is free and the hotel is non-smoking.",
+        "RU": "Отель Чинар — 3-звёздочный отель недалеко от центра Ханкенди. В отеле 40 номеров, ресторан и лаунж-бар. Завтрак «шведский стол» включён. Ресепшен работает круглосуточно, Wi-Fi бесплатный, курение запрещено."
+      },
+      "phones": []
+    },
+    {
       "id": "cennet-istisu",
       "img": "images/cennet-istisu-1.jpg",
       "gallery": [
