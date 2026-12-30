@@ -1062,3 +1062,7 @@ html, body { overflow-x: hidden; }
   .page-hero h1 { font-size: clamp(26px, 7vw, 36px); }
 }
 @media (max-width: 400px) { .wrap { padding-left: 14px; padding-right: 14px; } .tr-grid, .blog-grid { grid-template-columns: 1fr; } }
+
+/* Rayon kartı: şəkil varsa ad ağ, üstdə kölgə */
+.cap-card.photo .cap-name { color: #fff !important; text-shadow: 0 2px 12px rgba(0,0,0,.55); }
+.cap-card.photo .cap-bg::after { background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.05) 50%, rgba(0,0,0,.35)); }

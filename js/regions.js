@@ -5,6 +5,9 @@
 const REGION_LABEL_FIX = { baku: [905, 338], 'absheron-khizi': [790, 300] };
 // Rayon kartlarının şəkli: images/regions/<id>.jpg qoyulsa avtomatik görünür
 const DISTRICT_IMG = { susa: 'images/susa-qalasi.jpg', xankendi: 'images/zefer-parki.jpg' };
+// images/regions/ qovluğunda şəkli olan rayonlar (yeni şəkil əlavə edəndə id-ni bura yazın)
+const REGION_PHOTOS = ["absheron", "agstafa", "agsu", "astara", "baku", "balakan", "dashkasan", "gabala", "gadabay", "gakh", "ganja", "gazakh", "gobustan", "goranboy", "goygol", "guba", "gusar", "ismayilli", "khachmaz", "khizi", "lankaran", "lerik", "masalli", "naftalan", "oghuz", "shabran", "shaki", "shamakhi", "shamkir", "siyazan", "tovuz", "yardimli", "zagatala"];
+const hasPhoto = id => !!DISTRICT_IMG[id] || REGION_PHOTOS.includes(id);
 // Saytda məlumatı olan rayonlar (categoryData şəhər açarı)
 const DISTRICT_DATA_KEY = { susa: 'susa', xankendi: 'xankendi' };
 const regionOf = id => AZ_MAP.regions.find(r => r.id === id);
@@ -50,7 +53,7 @@ function renderRegion(id) {
     <div class="rg-tabs">${AZ_MAP.regions.map(x => `<a class="${x.id === id ? 'on' : ''}" href="#/region/${x.id}">${esc(L(x.name))}</a>`).join('')}</div>
     <div class="sec-head" style="margin-top:26px"><div><h2>${esc(d.rg_trending)}</h2><p>${esc(fmt(d.rg_count, { n: r.districts.length }))}</p></div>
       <div class="cap-nav"><button onclick="capScroll(-1)" aria-label="prev"><i class="fa-solid fa-chevron-left"></i></button><button onclick="capScroll(1)" aria-label="next"><i class="fa-solid fa-chevron-right"></i></button></div></div>
-    <div class="cap-row" id="capRow">${r.districts.map(x => `<a class="cap-card ${DISTRICT_DATA_KEY[x.id] ? 'has' : ''}" href="#/district/${x.id}">
+    <div class="cap-row" id="capRow">${r.districts.map(x => `<a class="cap-card ${DISTRICT_DATA_KEY[x.id] ? 'has' : ''} ${hasPhoto(x.id) ? 'photo' : ''}" href="#/district/${x.id}">
         <span class="cap-bg" style="background-image:${districtImg(x.id)}"></span><span class="cap-name">${esc(L(x.name))}</span>
         ${DISTRICT_DATA_KEY[x.id] ? `<span class="cap-tag">${esc(d.rg_has)}</span>` : ''}</a>`).join('')}</div>
     <div class="rg-mini">${regionMapSVG(id)}</div>`;
